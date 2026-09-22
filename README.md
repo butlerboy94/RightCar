@@ -1,14 +1,29 @@
 # RightCar
 
-RightCar is a Maryland-first platform that makes private party car sales (person to person) safe, transparent, and simple.
+Maryland-first platform that makes private party car sales (person to person) safe, transparent, and simple.
 
 Buyers and sellers who already found each other anywhere (Facebook Marketplace, Craigslist, word of mouth) bring their deal into RightCar. RightCar verifies both people, checks the vehicle's title history, generates and collects signatures on the required documents, holds the buyer's money through a licensed escrow partner until the handoff, releases funds to the seller, and then walks the buyer step by step through titling and registering the car in Maryland.
 
-RightCar is a **pure facilitator**. It never owns the car and never holds the money itself, a licensed escrow partner does that. The buyer and seller remain the legal parties to the sale.
+RightCar is a **pure facilitator**: it never owns the car and never holds the money itself. A licensed escrow partner holds the funds, and the buyer and seller remain the legal parties to the sale.
 
-**Long-term vision (not v1):** an AI-powered marketplace for dealer and private party cars, new and used, that handles the entire process from finding a car to getting it in the driveway, with dealers paying a flat monthly subscription.
+> **Full architecture, decision log, and rules live in [`CLAUDE.md`](./CLAUDE.md).** It is the single source of truth for this codebase, read it before making any change that touches architecture, money, state, or security. This README is the product overview and the progress tracker; `CLAUDE.md` is the "why" and the "how."
 
-For the full picture of how this project is organized and why, see [`CLAUDE.md`](./CLAUDE.md), the single source of truth for this codebase. It covers the decision log, the tech stack, the deal state machine, money rules, security rules, AI assistant rules, the Maryland rules engine, the repo map, and the build order. Read it before making any architectural change.
+---
+
+## Table of contents
+
+- [Guiding principles](#guiding-principles)
+- [v1 scope](#v1-scope)
+- [Business model](#business-model)
+- [Tech stack](#tech-stack)
+- [The deal, end to end](#the-deal-end-to-end)
+- [Build progress](#build-progress)
+- [Open items before launch](#open-items-before-launch)
+- [Repo layout](#repo-layout)
+- [Getting started](#getting-started)
+- [Working rules](#working-rules)
+
+---
 
 ## Guiding principles
 
@@ -19,46 +34,242 @@ For the full picture of how this project is organized and why, see [`CLAUDE.md`]
 - **No surprises.** The fee is shown up front. Agreed terms must match the documents.
 - **Educate, don't steer.** We lay out options. The customer decides.
 
-## What v1 covers
+---
 
-- Maryland only, private party sales only
-- Sellers who have the title in hand with no liens
-- Buyers paying cash or using outside pre-approved financing
-- Identity verification for both parties
-- VIN decode (NHTSA vPIC) and title history check (NMVTIS-approved provider)
-- Offers and final terms agreed in writing inside the app
-- A licensed escrow partner holding the buyer's funds
-- E-signed bill of sale and odometer disclosure at handoff
-- Handoff confirmation by both parties, then funds released to the seller
-- A TurboTax-style guided Maryland titling and registration checklist for the buyer
-- An AI assistant that explains the process, documents, and fees using RightCar's own data only
-- Internal ops tools for stuck, flagged, and disputed deals
+## v1 scope
 
-See section 2 of `CLAUDE.md` for the full list of what v1 explicitly does **not** include (liens, RightCar-arranged financing, MVA filing on the buyer's behalf, dealer listings, other states, native apps).
+### Included
+
+- [x] Maryland only, private party sales only
+- [x] Sellers who have the title in hand with no liens
+- [x] Buyers paying cash or using outside pre-approved financing
+- [x] Identity verification for both parties
+- [x] VIN decode (NHTSA vPIC) and title history check (NMVTIS-approved provider)
+- [x] Offers and final terms agreed in writing inside the app
+- [x] Licensed escrow partner holding the buyer's funds
+- [x] E-signed bill of sale and odometer disclosure at handoff
+- [x] Handoff confirmation by both parties, then funds released to the seller
+- [x] TurboTax-style guided Maryland titling and registration checklist for the buyer
+- [x] AI assistant that explains the process, documents, and fees using RightCar's own data only
+- [x] Internal ops tools for stuck, flagged, and disputed deals
+
+*(Checked here means "in scope for v1," not "built yet" — see [Build progress](#build-progress) for what's actually done.)*
+
+### Explicitly out of scope for v1
+
+- [ ] Cars with liens or loan payoffs *(v2)*
+- [ ] Financing offered through RightCar *(v2)*
+- [ ] Filing title or registration at the MVA on the buyer's behalf *(v2, pending legal answer)*
+- [ ] Pre-purchase inspection scheduling *(v2)*
+- [ ] Dealer listings, dealer subscriptions, or the marketplace *(later)*
+- [ ] Leases *(later)*
+- [ ] States other than Maryland *(later, one at a time)*
+- [ ] Native iOS or Android apps *(later, if ever)*
+
+Full reasoning for every decision above lives in the [decision log](./CLAUDE.md#3-decision-log) in `CLAUDE.md`.
+
+---
 
 ## Business model
 
-$99 from the buyer and $99 from the seller, collected only when the deal completes. No fee if the deal is cancelled or expires.
+- **$99** from the buyer and **$99** from the seller, collected only when the deal completes (at escrow release)
+- **No fee** if the deal is cancelled or expires
+- Fee amounts live in configuration, never hardcoded in business logic
+- RightCar never owns the car and never holds the money
+
+---
 
 ## Tech stack
 
-| Layer | Choice |
-|---|---|
-| Backend | Python 3.12, Django + Django REST Framework |
-| Database | PostgreSQL 16 |
-| Background jobs | Celery + Redis |
-| PDFs | WeasyPrint |
-| Frontend | Next.js (App Router) + TypeScript, Tailwind CSS, shadcn/ui |
-| Mobile | Progressive Web App (no native apps in v1) |
-| Auth | Passkeys (WebAuthn) first, TOTP fallback |
-| Infra | Docker Compose locally, containers in production |
+| Layer | Choice | Why (short version) |
+|---|---|---|
+| Backend | Python 3.12, Django + DRF | Built-in admin for ops tooling, mature ORM/transactions |
+| Database | PostgreSQL 16 | ACID transactions, row locking, constraints |
+| Background jobs | Celery + Redis | Outbox delivery, webhooks, retries, PDFs |
+| PDFs | WeasyPrint | HTML/CSS templates rendered to PDF |
+| Auth | Passkeys (WebAuthn) first, TOTP fallback | Passwordless, phishing-resistant, no SIM-swap risk |
+| Frontend | Next.js (App Router) + TypeScript (strict) | Server rendering, strict types protect money display |
+| Styling / UI | Tailwind CSS, shadcn/ui | Fast solo development, accessible components we own |
+| Mobile | Progressive Web App | One codebase, installable, no app store cycles |
+| Server state | TanStack Query | State-aware polling instead of streaming |
+| Infra (local) | Docker Compose | One command for Postgres, Redis, Django, Celery, Next.js |
+| Infra (launch) | AWS (ECS or similar) | Meets FTC Safeguards Rule requirements |
 
-Every outside service (identity, title history, escrow, e-signature, SMS, email, AI) sits behind an adapter with a mock and a real implementation, see D10 in `CLAUDE.md`.
+Every outside service (identity, title history, escrow, e-signature, SMS, email, AI) sits behind an adapter with a mock and a real implementation, so nothing depends on a provider being chosen yet. See [D10](./CLAUDE.md#5-core-architecture-patterns) and the [adapters table](./CLAUDE.md#4-tech-stack-and-reasoning) in `CLAUDE.md`.
 
-## Status
+---
 
-This project is under active development, following the build order in section 16 of `CLAUDE.md`. It is currently a portfolio build running on mock adapters, no real money moves.
+## The deal, end to end
+
+```
+created → invited → parties_verified → vehicle_verified → terms_agreed
+   → funded → documents_signed → handoff_confirmed → funds_released → closed
+```
+
+Side states: `cancelled`, `expired`, `disputed`, `refunded`. State changes only ever happen through one function, `transition()`, which locks the row, writes the new state, writes an event, and writes any outbox messages in a single database transaction. Full state machine, guards, and triggers are in [section 6 of `CLAUDE.md`](./CLAUDE.md#6-the-deal-state-machine).
+
+---
+
+## Build progress
+
+Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-order-and-definition-of-done). Each step should be finished, tested, and demoable before the next one starts. Check items off as they're completed.
+
+### 1. Scaffold
+- [ ] Repo structure (backend, frontend, docs)
+- [ ] Docker Compose (Postgres, Redis, backend, celery worker, celery beat, frontend)
+- [ ] Makefile with common commands
+- [ ] Backend and frontend skeletons
+- [ ] Settings split (dev / test / prod)
+- [ ] `.env.example` with every variable
+- [ ] CI pipeline (GitHub Actions)
+- [ ] **Done when:** `make up` runs everything, CI passes, Django admin loads, Next.js home page loads
+
+### 2. Deal state machine
+- [ ] Models: `Deal`, `DealParty`, `DealTerms`, `DealEvent`
+- [ ] `states.py` (allowed transitions)
+- [ ] `guards.py` (guard conditions per transition)
+- [ ] `transitions.py` (the only way to change deal state)
+- [ ] Append-only event log
+- [ ] **Done when:** every allowed transition is tested, every disallowed transition is tested and rejected, events are written for every change
+
+### 3. Ledger and fees
+- [ ] Integer-cents money handling throughout
+- [ ] Balanced double-entry ledger transactions
+- [ ] Fee calculation from settings (`BUYER_FEE_CENTS`, `SELLER_FEE_CENTS`)
+- [ ] **Done when:** tests prove every transaction balances and fees are never hardcoded
+
+### 4. Adapters, outbox, webhooks, idempotency
+- [ ] Mock identity adapter
+- [ ] Mock title history adapter
+- [ ] Mock escrow adapter
+- [ ] Outbox sender (Celery)
+- [ ] Inbound webhook storage + idempotent processing
+- [ ] Idempotency keys on money actions
+- [ ] **Done when:** a full deal can run from `created` to `closed` using only mocks and simulated webhooks, and duplicate webhooks/requests have no effect
+
+### 5. Documents and signing
+- [ ] Bill of sale template
+- [ ] Odometer disclosure template
+- [ ] WeasyPrint HTML → PDF rendering
+- [ ] Encrypted storage + presigned URLs
+- [ ] Built-in e-signature flow with audit trail
+- [ ] **Done when:** signed PDFs are generated, hashed, stored privately, and viewable through expiring links
+
+### 6. Maryland rules engine and checklist
+- [ ] `RuleSet`, `FeeRule`, `Requirement`, `ChecklistStep`, `BuyerChecklist` models
+- [ ] `fixtures/maryland_v1.json` with sources and effective dates
+- [ ] Interview flow (`interview.py`)
+- [ ] **Done when:** a buyer's answers produce the right steps, and every rule has a source
+
+### 7. Frontend flows
+- [ ] Auth with passkeys (+ TOTP fallback)
+- [ ] Deal screens (verify, terms, fund, handoff, release)
+- [ ] Responsive dialog pattern (Dialog on desktop, Drawer on mobile)
+- [ ] State-aware polling
+- [ ] Generated API types (`make types`)
+- [ ] PWA setup (manifest, service worker, install prompt)
+- [ ] **Done when:** two people on two phones can complete a mock deal, and each screen updates within a few seconds of the other
+
+### 8. AI assistant
+- [ ] Context builder (`context.py`)
+- [ ] Versioned system prompts
+- [ ] Guardrails (reject invented amounts/rules)
+- [ ] Mock client and real (Anthropic API) client
+- [ ] **Done when:** the assistant answers only from context and refuses to invent amounts or rules
+
+### 9. Ops tools
+- [ ] Admin views for flagged / stuck / disputed deals
+- [ ] Safe admin actions (always through `transition()`)
+- [ ] Runbooks in `docs/runbooks/`
+- [ ] **Done when:** every "something went wrong" scenario has an admin path and a runbook
+
+### 10. Portfolio deploy
+- [ ] Deployed to Render or Railway with mocks on
+- [ ] Clear "demo mode, no real money" banner
+- [ ] **Done when:** a public demo runs end to end
+
+---
+
+## Open items before launch
+
+These require the owner's action, not code. Full detail in [section 18 of `CLAUDE.md`](./CLAUDE.md#18-open-items-and-things-to-verify).
+
+**Business and legal**
+- [ ] Attorney consult on the full flow (licensing, title verification claims, sign-after-fund ordering)
+- [ ] Confirm whether a Title Service Agent license is needed for v2 MVA filing
+- [ ] Choose an escrow partner (ACH for $30k+, weekend availability, API + webhooks, vehicle transactions)
+- [ ] Decide how the escrow partner's own fee is handled (absorbed vs. passed through)
+- [ ] Verify Persona's startup program terms
+
+**Maryland facts to verify against official sources**
+- [ ] Vehicle titling (excise) tax rate and calculation for private sales
+- [ ] Title fee and registration fees by vehicle class
+- [ ] Maryland State Inspection requirements for a used car bought privately
+- [ ] Emissions (VEIP) requirements by county
+- [ ] What happens to plates in a private sale
+- [ ] What a seller should do on sale day to limit liability
+- [ ] Required contents of a Maryland bill of sale and which MVA forms apply
+- [ ] Odometer disclosure requirements and exemptions for older vehicles
+- [ ] How a buyer can legally drive the car home after a private sale
+
+---
+
+## Repo layout
+
+```
+rightcar/
+├── CLAUDE.md          # Source of truth: decisions, architecture, rules
+├── README.md          # This file
+├── backend/           # Django + DRF, Celery, Postgres
+│   └── apps/
+│       ├── deals/        # State machine, the heart of the app
+│       ├── payments/     # Escrow and the double-entry ledger
+│       ├── documents/    # Bill of sale, odometer disclosure, signing
+│       ├── mva_guide/    # Maryland rules engine and buyer checklist
+│       ├── assistant/    # AI explanation layer
+│       ├── identity/     # Identity verification
+│       ├── vehicles/     # VIN decode and title checks
+│       ├── integrations/ # Outbox and inbound webhooks
+│       ├── notifications/# SMS, email, in-app messages
+│       └── ops/          # Internal ops tools
+└── frontend/           # Next.js (App Router) + TypeScript, Tailwind, shadcn/ui
+```
+
+Full repo map with every file's purpose is in [section 12 of `CLAUDE.md`](./CLAUDE.md#12-repo-map). A "where do I go to change X" quick reference is in [section 13](./CLAUDE.md#13-where-do-i-go-to-quick-reference).
+
+---
 
 ## Getting started
 
-Local development uses Docker Compose and a Makefile (`make up`, `make migrate`, `make seed`, `make test`, `make lint`, `make types`). See section 15 of `CLAUDE.md` for the full command reference and section 14 for environment variables.
+Local development runs on Docker Compose with a Makefile front-end (created in scaffold step 1 above):
+
+| Command | What it does |
+|---|---|
+| `make up` | Start all services |
+| `make down` | Stop all services |
+| `make migrate` | Run Django migrations |
+| `make seed` | Load Maryland rules fixture and demo data |
+| `make test` | Run backend and frontend tests |
+| `make lint` | Run ruff, mypy, ESLint, and TypeScript checks |
+| `make types` | Regenerate the OpenAPI schema and frontend types |
+
+Environment variables are listed in `.env.example` and documented in [section 14 of `CLAUDE.md`](./CLAUDE.md#14-environment-variables).
+
+---
+
+## Working rules
+
+A few rules that apply to every change, kept short here, in full in [section 17 of `CLAUDE.md`](./CLAUDE.md#17-working-rules-for-claude-code-and-developers):
+
+- Never change deal state outside `transition()`.
+- Never update or delete `DealEvent` rows.
+- Never use floats for money, anywhere.
+- Never call an external service inside a request handler or inside `transition()` — use the outbox.
+- Never hardcode fees, taxes, or Maryland rules.
+- Never import a specific provider from business logic — use the adapter factory.
+- Never store ID images, SSNs, or bank account numbers.
+- Tests are required for every state transition, guard, ledger posting, and money endpoint.
+- No em dashes in any text, code comments, docs, commit messages, or UI copy.
+- Update `CLAUDE.md` in the same PR as any architectural change.
+
+**Status:** pre-scaffold. This is a portfolio build; no real money moves until every item in [Open items before launch](#open-items-before-launch) is resolved.
