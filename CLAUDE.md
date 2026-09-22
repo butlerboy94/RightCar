@@ -753,26 +753,28 @@ Work through these in order. Each step should be finished, tested, and demoable 
 
 ## 18. Open items and things to verify
 
+Checkboxes for these items are tracked in `README.md` (so there is one place progress lives). This section holds the full detail behind each one.
+
 ### Business and legal (owner action)
 
-- [ ] **Attorney consult.** Bring the exact flow: both parties verified, buyer funds a licensed escrow partner, both sign bill of sale and odometer disclosure at handoff, escrow releases at handoff, flat fee from both parties, buyer titles the car at the MVA using our checklist. Ask: does any part trigger Maryland licensing? What can we legally say about title verification? Does signing after funding work (D12)?
-- [ ] **Title Service Agent license.** Does it allow filing for a transaction we facilitated without being the dealer of record? (Affects v2 only.)
-- [ ] **Escrow partner.** Must support: ACH or bank-link funding for $30,000+, weekend availability, fast verification, vehicle transactions, an API with webhooks, and clear fees. Compare several providers, and confirm whether each actually holds funds as escrow or only moves money.
-- [ ] **Escrow fee handling.** Absorbed into the $198 or passed through? This decides profitability.
-- [ ] **Persona startup program terms** (unverified).
+- **Attorney consult.** Bring the exact flow: both parties verified, buyer funds a licensed escrow partner, both sign bill of sale and odometer disclosure at handoff, escrow releases at handoff, flat fee from both parties, buyer titles the car at the MVA using our checklist. Ask: does any part trigger Maryland licensing? What can we legally say about title verification? Does signing after funding work (D12)?
+- **Title Service Agent license.** Does it allow filing for a transaction we facilitated without being the dealer of record? (Affects v2 only.)
+- **Escrow partner.** Must support: ACH or bank-link funding for $30,000+, weekend availability, fast verification, vehicle transactions, an API with webhooks, and clear fees. Compare several providers, and confirm whether each actually holds funds as escrow or only moves money.
+- **Escrow fee handling.** Absorbed into the $198 or passed through? This decides profitability.
+- **Persona startup program terms** (unverified).
 
 ### Maryland facts to verify with official sources (MVA, Maryland Code)
 
-- [ ] Current vehicle titling (excise) tax rate and how it is calculated for private sales
-- [ ] Title fee and registration fees by vehicle class
-- [ ] Maryland State Inspection requirements for a used car bought in a private sale
-- [ ] Emissions (VEIP) requirements by county
-- [ ] Plates: do they stay with the seller, and what the seller must do with them
-- [ ] What a seller should do on the day of the sale to protect themselves from liability
-- [ ] Required contents of a Maryland bill of sale, and which MVA forms apply
-- [ ] Odometer disclosure requirements and exemptions for older vehicles
-- [ ] How the buyer can legally drive the car home after a private sale
-- [ ] Ask a dealership title clerk how private party Maryland titles commonly go wrong
+- Current vehicle titling (excise) tax rate and how it is calculated for private sales
+- Title fee and registration fees by vehicle class
+- Maryland State Inspection requirements for a used car bought in a private sale
+- Emissions (VEIP) requirements by county
+- Plates: do they stay with the seller, and what the seller must do with them
+- What a seller should do on the day of the sale to protect themselves from liability
+- Required contents of a Maryland bill of sale, and which MVA forms apply
+- Odometer disclosure requirements and exemptions for older vehicles
+- How the buyer can legally drive the car home after a private sale
+- Ask a dealership title clerk how private party Maryland titles commonly go wrong
 
 ---
 
