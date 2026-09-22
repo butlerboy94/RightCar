@@ -273,3 +273,9 @@ A few rules that apply to every change, kept short here, in full in [section 17 
 - Update `CLAUDE.md` in the same PR as any architectural change.
 
 **Status:** pre-scaffold. This is a portfolio build; no real money moves until every item in [Open items before launch](#open-items-before-launch) is resolved.
+
+---
+
+## License
+
+Proprietary. All rights reserved. See [`LICENSE`](./LICENSE).
