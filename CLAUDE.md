@@ -1,0 +1,804 @@
+# CLAUDE.md: RightCar
+
+This file is the single source of truth for the RightCar codebase. Claude Code reads it automatically at the start of every session, and every human developer should read it before touching anything.
+
+It explains four things:
+
+1. **What RightCar is** and what v1 does (and does not) do
+2. **Why every major decision was made**, including decisions that were changed along the way
+3. **How the system works**: the deal state machine, money handling, security, and AI rules
+4. **Where everything lives**: a full repo map plus a "where do I go to change X" table
+
+If you change an architectural decision, update this file in the same pull request. An outdated CLAUDE.md is worse than none.
+
+---
+
+## Table of contents
+
+1. Project overview
+2. v1 scope
+3. Decision log (what we chose, what we changed, and why)
+4. Tech stack and reasoning
+5. Core architecture patterns
+6. The deal state machine
+7. Money rules
+8. Security rules
+9. AI assistant rules
+10. Maryland rules engine
+11. Frontend and PWA rules
+12. Repo map
+13. "Where do I go to..." quick reference
+14. Environment variables
+15. Commands
+16. Build order and definition of done
+17. Working rules for Claude Code and developers
+18. Open items and things to verify
+19. Glossary
+
+---
+
+## 1. Project overview
+
+**RightCar** is a Maryland-first platform that makes private party car sales (person to person) safe, transparent, and simple.
+
+Buyers and sellers who already found each other anywhere (Facebook Marketplace, Craigslist, word of mouth) bring their deal into RightCar. RightCar verifies both people, checks the vehicle's title history, generates and collects signatures on the required documents, holds the buyer's money through a licensed escrow partner until the handoff, releases funds to the seller, and then walks the buyer step by step through titling and registering the car in Maryland.
+
+**Long-term vision (not v1):** an AI-powered marketplace for dealer and private party cars, new and used, that handles the entire process from finding a car to getting it in the driveway, with dealers paying a flat monthly subscription.
+
+**Guiding principles (these apply to every feature):**
+
+- **The customer is in control.** Nothing is submitted, signed, funded, or released without the customer's explicit action.
+- **Every number is explained.** Any price, fee, or amount can be traced back to where it came from.
+- **Every document is explained** in plain language before signing.
+- **The AI shows its work** and cites its sources.
+- **No surprises.** The fee is shown up front. Agreed terms must match the documents.
+- **Educate, don't steer.** We lay out options. The customer decides.
+
+---
+
+## 2. v1 scope
+
+### v1 includes
+
+- Maryland only
+- Private party sales only
+- Sellers who have the title in hand with **no liens**
+- Buyers paying cash or using outside pre-approved financing (the buyer's lender pays into escrow like any other funding source)
+- Identity verification for both parties
+- VIN decode (NHTSA vPIC) and title history check (NMVTIS-approved provider)
+- Offers and final terms agreed in writing inside the app
+- Licensed escrow partner holds the buyer's funds
+- E-signed bill of sale and odometer disclosure at handoff
+- Handoff confirmation by both parties
+- Funds released to the seller, with fees deducted automatically
+- A TurboTax-style guided Maryland titling and registration checklist for the buyer
+- An AI assistant that explains the process, documents, and fees using our own data only
+- Internal ops tools for stuck, flagged, and disputed deals
+
+### v1 explicitly does NOT include
+
+- Cars with liens or loan payoffs (v2)
+- Financing offered through RightCar (v2)
+- Filing title or registration at the MVA on the buyer's behalf (v2, pending legal answer)
+- Pre-purchase inspection scheduling (v2)
+- Dealer listings, dealer subscriptions, or the marketplace (later)
+- Leases (later)
+- States other than Maryland (later, one at a time)
+- Native iOS or Android apps (later, if ever)
+
+### Business model
+
+- **Fee:** $99 from the buyer and $99 from the seller, collected only when the deal completes (at escrow release)
+- **No fee** if the deal is cancelled or expires
+- Fee amounts live in configuration, never hardcoded in business logic
+- **RightCar never owns the car and never holds the money.** This is a legal requirement of our model, not a preference.
+
+---
+
+## 3. Decision log
+
+This section records every major decision, including the ones we changed. Read it before proposing a change, because most "why don't we just..." questions are answered here.
+
+### D1. Business model: pure facilitator (changed twice)
+
+- **Original idea:** a full B2B2C dealership platform where dealers pay a subscription, the AI handles the whole deal, and the app integrates directly with dealer finance systems like RouteOne and Dealertrack.
+- **Why it changed:** those systems (and credit bureaus) do not grant API access to a solo developer. Dealers will not pay a subscription before there are buyers, and buyers will not come before there is inventory (the two-sided cold start problem).
+- **Second idea:** become a licensed Maryland dealer and act as a pass-through, legally buying each private party car and reselling it to the buyer (the model KeySavvy uses, under a Minnesota dealer license).
+- **Why it changed:** the moment RightCar owns a car, even briefly, it becomes the dealer of record. That brings the FTC Used Car Rule, possible Maryland implied warranty obligations on newer used cars, state inspection requirements before resale, garage liability insurance, capital for inventory, and dealer audits. That is far too much liability and physical operations for a solo launch.
+- **Final decision:** pure facilitator. The buyer and seller remain the legal parties to the sale. A licensed escrow partner holds the money. RightCar provides verification, documents, workflow, guidance, and support. This is closer to the PrivateAuto model (which uses a partner bank, USALLIANCE Financial, and never handles funds itself).
+- **Tradeoff we accept:** without a dealer license we cannot do lien payoffs as easily, issue temporary tags, or unlock lenders that only fund dealer sales. That is why v1 excludes liens and RightCar-arranged financing.
+
+### D2. Fee model: flat and split (changed)
+
+- **Original idea:** 3% of the sale price, paid by the seller.
+- **Why it changed:** 3% of a $25,000 car is $750, which private sellers will not pay (avoiding fees is why they sell privately). The market benchmark is about $200 per deal (KeySavvy charges $99 per side).
+- **Final decision:** $99 buyer plus $99 seller, collected at release.
+- **Open issue:** the escrow partner's own fee (Escrow.com, for example, charges roughly 0.89% to 3.25% on vehicles) may be larger than ours. Whether that is absorbed or passed through is undecided and determines whether each deal is profitable. See section 18.
+
+### D3. Payments: licensed escrow partner, not a bank integration
+
+- **Why:** holding customer money ourselves can trigger money transmitter licensing in nearly every state. A PrivateAuto-style direct bank integration needs a bank partnership, which is a heavy lift for a solo founder. A licensed escrow partner with an API is the fastest legal path, and holding funds until handoff protects the buyer.
+- **Known problem:** Escrow.com requires wire transfers for vehicle purchases over $5,000 and does not accept buyer ACH. Wires are slow, cost the buyer a bank fee, and do not process on weekends. The escrow partner is therefore not chosen yet, and the code talks to escrow only through an adapter (see D10).
+
+### D4. v1 scope: no liens
+
+- **Why:** a lien payoff means requesting a payoff quote, sending money to a lender, and waiting days or weeks for a paper title to arrive. That turns a clean workflow into a long, fragile one with third-party dependencies. Excluding liens keeps the state machine simple and the failure modes manageable.
+
+### D5. MVA filing: guided checklist in v1, filing in v2
+
+- **Why:** filing title paperwork on someone else's behalf may require a Maryland Title Service Agent license (or a dealer license). We do not know yet. A guided, interview-style checklist gives the buyer high value with no licensing risk, and the question only affects v2.
+
+### D6. Backend framework: Django + DRF instead of FastAPI
+
+- **Why:** this is a workflow system that needs internal operations tooling from day one (reviewing flagged titles, fixing stuck deals, handling disputes). Django Admin provides that almost for free. Django's ORM, transactions, migrations, and auth are mature and well understood. FastAPI is excellent for pure API services, but we would have to build all the admin tooling ourselves.
+
+### D7. Real-time updates: polling in v1 (changed from SSE)
+
+- **Original idea:** Server-Sent Events (SSE) so the other party's screen updates instantly during the handoff.
+- **Why it changed:** Django under Gunicorn runs on synchronous WSGI workers. Each long-lived SSE connection would tie up a worker, and a lot of users holding connections open would exhaust the server.
+- **Final decision:** state-aware polling with TanStack Query (fast during active handoff states, slower otherwise, off for finished deals). A 3 second delay is fine for the handoff.
+- **Future upgrade path:** SSE with gevent Gunicorn workers if polling load becomes a problem. Django Channels (ASGI) is overkill for status updates.
+
+### D8. MFA: passkeys first (changed from SMS)
+
+- **Original idea:** SMS or authenticator codes before funding or releasing money.
+- **Why it changed:** asking a nervous buyer to go find a text message in a parking lot is bad UX, and SMS can be SIM-swapped.
+- **Final decision:** passkeys (WebAuthn) as primary, using Face ID or fingerprint. TOTP authenticator apps as the fallback. SMS only as a last resort, with a clear note that it is the least secure option.
+
+### D9. Mobile: Progressive Web App instead of native apps
+
+- **Why:** native iOS and Android apps would triple the codebases, add app store review cycles, and create version fragmentation. A PWA is one codebase, installs to the home screen, runs full screen, can use the camera, and ships updates instantly.
+- **Known limits:** iOS PWAs have weaker background features. Nothing critical in v1 happens in the background, so this is acceptable.
+
+### D10. Every outside service behind an adapter
+
+- **Why:** we cannot get real partner credentials during the portfolio build, and we do not want real money moving while building. Each partner (identity, title history, escrow, e-signature, SMS, email) has one interface with a mock implementation and a real implementation. Switching is a settings change, not a code change. It also means switching providers later only requires writing one new adapter class.
+
+### D11. AI never reads contracts and never invents numbers
+
+- **Why:** having a language model interpret legally binding documents is a liability risk, and models can state fees, laws, or ratings incorrectly with confidence. The AI only explains structured data that our own code produced (the rules engine, deal records, document fields). See section 9.
+
+### D12. Bill of sale and odometer signed at handoff, after funding (changed)
+
+- **Original order:** documents signed, then funding.
+- **Why it changed:** the odometer disclosure must reflect the mileage at the moment ownership transfers, and the date of sale should be the handoff date. Funding first also protects the seller: nobody signs over a car until the money is confirmed in escrow.
+- **Final order:** terms agreed, buyer funds escrow, both parties meet, record odometer, sign documents, confirm handoff, release funds.
+- **Verify with the attorney** that this order works for Maryland (see section 18).
+
+### D13. Brand language: no "guarantees"
+
+- **Why:** title checks reduce risk but do not eliminate it. Promising a "guarantee" can create legal and insurance obligations. Use "verified title history" and "identity-verified seller" unless and until we back a guarantee with real money.
+
+---
+
+## 4. Tech stack and reasoning
+
+### Backend
+
+| Piece | Choice | Why |
+|---|---|---|
+| Language | Python 3.12 | Owner's primary language, strong ecosystem |
+| Framework | Django + Django REST Framework | Admin tooling for ops, mature ORM and transactions (D6) |
+| Database | PostgreSQL 16 | ACID transactions, row locking (`SELECT FOR UPDATE`), database-level constraints |
+| Background jobs | Celery + Redis | Outbox delivery, webhooks, retries with backoff, document generation, reminders |
+| API schema | drf-spectacular | Generates an OpenAPI schema from the DRF code automatically |
+| PDFs | WeasyPrint | HTML and CSS templates rendered to PDF, easy to preview and maintain |
+| Passkeys | py_webauthn | Standard Python WebAuthn implementation |
+| TOTP fallback | pyotp (or django-otp) | Authenticator app codes |
+| File storage | S3-compatible (Cloudflare R2 for portfolio, AWS S3 at launch) | Encrypted at rest, short-lived presigned URLs, R2 has low egress cost |
+| Errors | Sentry | Error tracking in every environment except test |
+| Server | Gunicorn (sync workers in v1) | Standard, simple, fine because we poll instead of streaming (D7) |
+
+**WeasyPrint warning:** WeasyPrint depends on OS-level C libraries (Pango, Cairo, libffi, GDK-Pixbuf). `pip install weasyprint` succeeds without them, then PDF generation fails at runtime. The backend Dockerfile must install them first, and must use a Debian-based image (`python:3.12-slim`), not Alpine. Never move PDF generation to AWS Lambda, because the dependencies exceed Lambda's size limits.
+
+### Frontend
+
+| Piece | Choice | Why |
+|---|---|---|
+| Framework | Next.js (App Router) + TypeScript (strict) | Owner knows it, server rendering, strict types protect money display |
+| Styling | Tailwind CSS | Fast solo development, no separate stylesheet architecture |
+| Components | shadcn/ui (Radix UI underneath) | Accessible, clean fintech look, code is copied into the repo so we own it |
+| Mobile sheets | shadcn Drawer (built on Vaul) | Swipeable bottom sheets feel native on phones |
+| Server state | TanStack Query | Caching, retries, and state-aware polling (D7) |
+| API types | openapi-typescript | Generates TypeScript types from the Django OpenAPI schema |
+| PWA | Web app manifest plus a service worker (Serwist is the maintained successor to next-pwa; verify current recommendation before installing) | Installable, full screen, offline shell (D9) |
+
+### Infrastructure
+
+| Piece | Choice | Why |
+|---|---|---|
+| Local | Docker Compose | One command runs Postgres, Redis, Django, Celery, and Next.js |
+| Portfolio deploy | Render or Railway (containers) | Simple, supports WeasyPrint dependencies |
+| Launch deploy | AWS (ECS or similar) | Needed to meet FTC Safeguards Rule security requirements properly |
+| CI | GitHub Actions | Runs ruff, mypy, pytest, frontend lint, typecheck, and tests on every push |
+
+### Outside services (all behind adapters, D10)
+
+| Purpose | v1 (portfolio) | Launch candidate |
+|---|---|---|
+| Identity verification | Mock | Persona (verify startup program terms) |
+| VIN decode | NHTSA vPIC (real, free, no key) | NHTSA vPIC |
+| Title history | Mock | NMVTIS-approved provider such as VinAudit |
+| Escrow | Mock | Not chosen (see D3 and section 18) |
+| E-signature | Built-in signing with audit trail | Dropbox Sign or DocuSign |
+| SMS | Console mock | Twilio |
+| Email | Console mock | A transactional email provider |
+| AI | Mock or Anthropic API | Anthropic API (Claude) |
+
+---
+
+## 5. Core architecture patterns
+
+These patterns exist because RightCar moves large amounts of money between strangers. A single missed webhook can mean a missing $30,000. Do not skip or work around them.
+
+### 5.1 Explicit state machine
+
+Every deal has exactly one state. State only changes through one function: `apps/deals/transitions.py::transition()`. That function checks that the move is allowed, checks the guard conditions, locks the deal row, writes the new state, writes an event, and writes any outbox messages, all in one database transaction. No view, task, admin action, or script may set `deal.state` directly. Full details in section 6.
+
+### 5.2 Append-only event log
+
+Every state change, signature, consent, and money movement writes a `DealEvent` row: what happened, who did it, when, the state before and after, and a data snapshot. Events are never updated or deleted, not even in admin. This is the audit trail, the debugging tool, the dispute evidence, and the compliance record.
+
+### 5.3 Transactional outbox
+
+Problem: if we update the deal and then call the escrow API, a crash between those two steps leaves the deal saying "funded" with no request ever sent.
+
+Solution: in the same transaction as the state change, write an `OutboxMessage` row describing the external call. A Celery worker reads unsent messages, performs the call, and marks them sent. If the worker crashes, it picks the message back up on restart. External calls never happen inside a request handler or inside `transition()`.
+
+### 5.4 Inbound webhooks are idempotent and verified
+
+Partners sometimes send the same webhook twice. Every inbound webhook is:
+
+1. Signature-verified (reject anything that fails)
+2. Stored as an `InboundWebhook` row keyed by the provider's event ID (a unique constraint makes duplicates impossible)
+3. Processed by a Celery task, which calls `transition()` if needed
+4. Acknowledged with `200 OK` quickly, even for duplicates
+
+### 5.5 Idempotency keys on money actions
+
+Mobile connections drop in parking lots. If a buyer taps "Release funds," loses signal, and taps again, we must not process the action twice.
+
+- The frontend generates a UUID when the user opens a money-action drawer (fund, release) and sends it as an `Idempotency-Key` header. Retries reuse the same key.
+- The backend stores the key with the user, the endpoint, a hash of the request body, and the response.
+- Same key, same body: return the stored response without re-running anything.
+- Same key, different body: return `422` (the key was reused for a different request).
+- Keys expire after 24 hours.
+- Idempotency keys are a second layer. The state machine and row locks are the first layer. When the real escrow API supports idempotency keys, we pass one through as well.
+
+### 5.6 Double-entry ledger in integer cents
+
+Every money movement is recorded as a balanced ledger transaction. See section 7.
+
+### 5.7 Adapters for every partner
+
+Each partner has a base interface (`adapters/base.py`), a mock (`adapters/mock.py`), and eventually a real implementation. Settings choose which one runs. Business logic only ever imports the interface through a small factory function, never a specific provider.
+
+### 5.8 Generated API types
+
+`drf-spectacular` produces the OpenAPI schema from the Django code, and `openapi-typescript` turns it into `frontend/lib/api/schema.d.ts`. Run `make types` after any serializer or endpoint change. Never hand-edit the generated file, and never hand-write API response types in the frontend.
+
+---
+
+## 6. The deal state machine
+
+### 6.1 States
+
+| State | Meaning |
+|---|---|
+| `created` | One party started a deal with a VIN and asking price |
+| `invited` | The other party has been invited |
+| `parties_verified` | Both identities verified |
+| `vehicle_verified` | VIN decoded, title check passed, seller confirmed title in hand and no lien |
+| `terms_agreed` | Both parties accepted the same terms version (price, fees, handoff details) |
+| `funded` | Escrow partner confirmed the buyer's funds are held |
+| `documents_signed` | At handoff, odometer recorded, bill of sale and odometer disclosure signed by both |
+| `handoff_confirmed` | Both parties confirmed the car and keys changed hands |
+| `funds_released` | Buyer approved release with step-up auth, and escrow confirmed release |
+| `closed` | Ledger balanced, fees recorded, deal complete. The buyer checklist continues separately. |
+
+Side states:
+
+| State | Meaning |
+|---|---|
+| `cancelled` | Either party cancelled before funding. No fees. |
+| `expired` | A timeout passed without progress. No fees. |
+| `disputed` | A problem was raised after funding and before release. Funds stay held. Ops reviews. |
+| `refunded` | Escrow returned funds to the buyer. No fees. |
+
+### 6.2 Allowed transitions
+
+```
+created           -> invited, cancelled, expired
+invited           -> parties_verified, cancelled, expired
+parties_verified  -> vehicle_verified, cancelled, expired
+vehicle_verified  -> terms_agreed, cancelled, expired
+terms_agreed      -> funded, cancelled, expired
+funded            -> documents_signed, disputed, refunded
+documents_signed  -> handoff_confirmed, disputed
+handoff_confirmed -> funds_released, disputed
+funds_released    -> closed
+disputed          -> funds_released, refunded
+closed            -> (terminal)
+cancelled         -> (terminal)
+expired           -> (terminal)
+refunded          -> (terminal)
+```
+
+Note: once funds are in escrow, a deal can no longer be simply "cancelled." It must go through `refunded` so the money path is always explicit.
+
+### 6.3 Who or what triggers each transition
+
+| Transition | Triggered by | Key guards |
+|---|---|---|
+| to `invited` | Deal creator | Valid VIN, price > 0, invitee contact provided |
+| to `parties_verified` | Identity webhook (via outbox and task) | Both parties have an approved verification |
+| to `vehicle_verified` | Title check task plus seller confirmation | VIN decoded, title check clean, no lien, Maryland title, seller name matches verified identity |
+| to `terms_agreed` | Second party accepting | Both accepted the same `DealTerms` version |
+| to `funded` | Escrow webhook | Buyer initiated funding with step-up auth, amount equals agreed total |
+| to `documents_signed` | Second signature | Odometer recorded, both signatures on both documents, document hashes stored |
+| to `handoff_confirmed` | Second confirmation | Both parties confirmed |
+| to `funds_released` | Escrow webhook | Buyer approved release with step-up auth |
+| to `closed` | System task | Ledger transaction balanced, fees posted |
+| to `cancelled` | Either party | State is before `funded` |
+| to `expired` | Scheduled task | Timeout for the current state passed |
+| to `disputed` | Either party or ops | State is `funded`, `documents_signed`, or `handoff_confirmed` |
+| to `refunded` | Escrow webhook after ops or cancellation path | Refund confirmed by escrow partner |
+
+### 6.4 Rules for changing the state machine
+
+- The allowed transitions live in `apps/deals/states.py`. Guards live in `apps/deals/guards.py`.
+- Every allowed transition needs a test that it works. Every disallowed transition needs a test that it is rejected.
+- Adding a state means updating: `states.py`, `guards.py`, the frontend state labels in `frontend/lib/deal-states.ts`, the polling rules in `frontend/hooks/use-deal.ts`, the AI context in `apps/assistant/context.py`, and section 6 of this file.
+
+---
+
+## 7. Money rules
+
+1. **All amounts are integers in cents.** Use `BigIntegerField` in Django and `number` (integer) in TypeScript. $30,000.00 is `3000000`. Never use floats for money, anywhere, ever.
+2. **Formatting happens only at display time**, through `frontend/lib/money.ts` and `apps/core/money.py`. Never format money in the database or in business logic.
+3. **Double-entry ledger.** Every money movement is a `LedgerTransaction` containing two or more `LedgerEntry` rows whose debits and credits sum to zero. The database enforces this through the ledger service, and tests check it.
+4. **Ledger accounts (v1):**
+   - `escrow_held:{deal_id}`: buyer funds held by the escrow partner
+   - `seller_payable:{deal_id}`: amount owed to the seller
+   - `buyer_fee_receivable` and `seller_fee_receivable`
+   - `platform_fee_revenue`
+   - `escrow_partner_fee` (pending decision in section 18)
+5. **Fee amounts come from settings** (`BUYER_FEE_CENTS`, `SELLER_FEE_CENTS`), read through `apps/payments/fees.py`. Never type `9900` anywhere else.
+6. **The agreed total is locked** in the `DealTerms` version both parties accepted. Funding must match it exactly.
+7. **Reconcile against the escrow partner.** A daily task compares our ledger to the partner's records and flags any difference for ops.
+
+---
+
+## 8. Security rules
+
+- **Step-up authentication** is required before funding and before releasing funds. Passkey first, TOTP fallback, SMS last resort. A successful step-up is valid for 5 minutes and only for that deal.
+- **Never store ID images, SSNs, or full bank details.** The identity provider and escrow partner hold those. We store their reference IDs and results.
+- **Encrypt sensitive fields** we do keep (names, addresses, phone numbers, dates of birth) at the application level, using the helper in `apps/core/encryption.py`.
+- **Documents are private.** Stored encrypted in object storage, accessed only through presigned URLs that expire in 15 minutes, generated per request after a permission check.
+- **Role-based access.** Buyers and sellers see only their own deals. Ops staff see only what they need. Every admin action is logged.
+- **Consent log.** Every consent (terms of service, identity check, e-signature, data sharing) is a `DealEvent` with a timestamp and IP address.
+- **Webhook signatures are always verified.** Unsigned or invalid webhooks are rejected and logged.
+- **Secrets live in environment variables**, never in the repo. `.env` is gitignored. `.env.example` lists every variable with fake values.
+- **The FTC Safeguards Rule applies** to us at launch. That means a written security program, access controls, encryption, monitoring, and an incident response plan. Keep `docs/security/` current.
+
+---
+
+## 9. AI assistant rules
+
+The assistant (`apps/assistant/`) helps users understand the process, their documents, their fees, and their next steps.
+
+**The assistant may:**
+
+- Explain what each step of the deal means and what happens next
+- Explain each document and each field on it in plain language, using the structured data we generated
+- Explain fees and amounts using values from the ledger and rules engine
+- Explain vehicle data (VIN decode, recalls, title check results) from our stored records
+- Answer questions about the Maryland titling checklist using the rules engine
+
+**The assistant must never:**
+
+- Calculate or state any fee, tax, or amount that did not come from our own code
+- State a law, rule, or requirement from its own general knowledge
+- Read or interpret uploaded PDF contracts
+- Sign, submit, fund, release, or trigger any action
+- Use protected characteristics (race, religion, sex, age, national origin, and so on) or proxies like zip code in anything it says or suggests
+- Promise outcomes or use the word "guarantee" (D13)
+- Give legal advice. When a question needs a professional, it says so.
+
+**How it works:**
+
+1. `context.py` builds a structured JSON context for the current user and deal (state, terms, fees from the ledger, checklist steps from the rules engine, vehicle data).
+2. `prompts/` holds versioned system prompts that instruct the model to answer only from that context and cite which part it used.
+3. `guardrails.py` checks the response before it is shown (for example, rejecting any dollar amount that does not appear in the context).
+4. If the context does not contain the answer, the assistant says it does not know and points to support.
+
+---
+
+## 10. Maryland rules engine
+
+`apps/mva_guide/` holds everything state-specific. It is intentionally isolated so rules can change without touching deal logic.
+
+- **RuleSet:** a versioned set of rules for a state with an effective date
+- **FeeRule:** a fee or tax with its formula, amount, effective date, and **source URL**
+- **Requirement:** a form, inspection, or step, with conditions (for example, emissions testing depends on county)
+- **ChecklistStep:** a user-facing step generated for a specific buyer
+- **BuyerChecklist:** the buyer's personal checklist after the deal closes, with progress tracking
+
+**The interview flow** (`interview.py`) asks the buyer a few questions (for example: transferring plates or getting new ones, which county they live in, whether they already have Maryland insurance) and generates the exact steps, forms, estimated fees, and order.
+
+**Rules for this app:**
+
+- Every fee and requirement must have a source URL and an effective date. No source, no rule.
+- Rules are loaded from `fixtures/maryland_v1.json` and edited in Django Admin.
+- Nothing in this app is legal advice. The UI says so.
+- All Maryland facts are unverified until checked against official MVA or Maryland Code sources (see section 18).
+
+---
+
+## 11. Frontend and PWA rules
+
+- **Mobile first.** Design every screen for a phone held in one hand in a parking lot, then scale up.
+- **Responsive dialog pattern.** Use `components/responsive-dialog.tsx`, which renders a shadcn Dialog on desktop and a swipeable Drawer (Vaul) on mobile. All confirmations, especially money actions, use it.
+- **Safe areas.** The root layout sets `viewport-fit=cover`. Any element fixed to the bottom (like "Sign" or "Release funds" buttons) adds `padding-bottom: env(safe-area-inset-bottom)`. Without this, iPhone users in standalone mode cannot tap bottom buttons.
+- **State-aware polling** lives in `hooks/use-deal.ts`:
+  - Terminal states (`closed`, `cancelled`, `expired`, `refunded`): no polling
+  - Handoff states (`funded`, `documents_signed`, `handoff_confirmed`, `funds_released`): poll every 3 seconds
+  - Waiting states (`invited`, `parties_verified`, `vehicle_verified`, `terms_agreed`, `disputed`): poll every 15 seconds
+  - `created`: poll every 15 seconds only while an invite is pending
+  - Always refetch when the window regains focus
+- **Idempotency keys** are created in `lib/idempotency.ts` when a money-action drawer opens and reused on every retry of that action.
+- **Money display** always goes through `lib/money.ts`. Components never do math on money.
+- **Types come from `lib/api/schema.d.ts`** (generated). Never hand-write API types.
+- **Camera access** (ID capture, VIN barcode scanning) uses standard browser APIs and must have a manual entry fallback.
+- **Install prompt.** Prompt users to add RightCar to their home screen at a natural moment (after creating or joining a deal), never on first visit. The app must work fully in a normal browser too.
+- **Accessibility.** Use the Radix-based shadcn components as provided. Every interactive element must be keyboard and screen reader accessible.
+
+---
+
+## 12. Repo map
+
+```
+rightcar/
+├── CLAUDE.md                     # This file. Read first. Update with any architectural change.
+├── README.md                     # Short public intro and quick start
+├── .env.example                  # Every environment variable, with fake values
+├── .gitignore
+├── docker-compose.yml            # Postgres, Redis, backend, celery worker, celery beat, frontend
+├── Makefile                      # Common commands (see section 15)
+│
+├── .github/
+│   └── workflows/
+│       └── ci.yml                # Lint, typecheck, and tests for backend and frontend
+│
+├── docs/
+│   ├── decisions/                # Longer write-ups for decisions in section 3, if needed
+│   ├── maryland/
+│   │   └── sources.md            # Official sources for every Maryland rule and fee
+│   ├── runbooks/                 # Step-by-step guides for ops (stuck deal, dispute, failed webhook)
+│   └── security/                 # Written security program, incident response plan
+│
+├── backend/
+│   ├── Dockerfile                # python:3.12-slim, installs WeasyPrint C libraries first
+│   ├── pyproject.toml            # Dependencies, ruff, mypy, and pytest config
+│   ├── manage.py
+│   │
+│   ├── config/
+│   │   ├── settings/
+│   │   │   ├── base.py           # Shared settings, installed apps, adapter selection, fee settings
+│   │   │   ├── dev.py            # Local development (mocks on, debug on)
+│   │   │   ├── test.py           # Test runs (mocks on, fast password hashing)
+│   │   │   └── prod.py           # Production (security headers, real adapters, Sentry)
+│   │   ├── urls.py               # Root URL routing, API schema, admin
+│   │   ├── celery.py             # Celery app and beat schedule
+│   │   └── wsgi.py
+│   │
+│   └── apps/
+│       ├── core/                 # Shared building blocks used by every app
+│       │   ├── money.py          # Cents helpers and display formatting
+│       │   ├── encryption.py     # Field-level encryption helpers
+│       │   ├── idempotency.py    # IdempotencyKey model and the decorator for money endpoints
+│       │   └── models.py         # Base model with UUID primary key and timestamps
+│       │
+│       ├── accounts/             # Users, roles, authentication
+│       │   ├── models.py         # User, Role, PasskeyCredential, TOTPDevice
+│       │   ├── passkeys.py       # WebAuthn registration and authentication (py_webauthn)
+│       │   ├── step_up.py        # Step-up auth for money actions (5 minute, per deal)
+│       │   └── api/              # Auth endpoints
+│       │
+│       ├── identity/             # Identity verification
+│       │   ├── models.py         # VerificationRequest (stores provider reference and result only)
+│       │   ├── services.py       # Start verification, handle result
+│       │   └── adapters/         # base.py, mock.py, persona.py
+│       │
+│       ├── vehicles/             # VIN decode and title checks
+│       │   ├── models.py         # Vehicle, TitleCheck
+│       │   ├── services.py
+│       │   └── adapters/         # vin_nhtsa.py (real), title_base.py, title_mock.py, title_vinaudit.py
+│       │
+│       ├── deals/                # The heart of the app
+│       │   ├── models.py         # Deal, DealParty, DealTerms (versioned), DealEvent (append-only)
+│       │   ├── states.py         # State list and allowed transitions (section 6.2)
+│       │   ├── guards.py         # Guard checks for each transition (section 6.3)
+│       │   ├── transitions.py    # transition(): the ONLY way to change deal state
+│       │   ├── services.py       # Use cases: create deal, invite, accept terms, cancel, etc.
+│       │   ├── tasks.py          # Expiration checks and other scheduled work
+│       │   ├── admin.py          # Read-only event log, safe ops actions that call transition()
+│       │   ├── api/              # serializers.py, views.py, urls.py
+│       │   └── tests/            # test_states.py, test_transitions.py, test_guards.py, test_api.py
+│       │
+│       ├── payments/             # Escrow and ledger
+│       │   ├── models.py         # EscrowTransaction, LedgerAccount, LedgerTransaction, LedgerEntry
+│       │   ├── fees.py           # Fee calculation, reads settings only
+│       │   ├── ledger.py         # Post balanced transactions, balance checks
+│       │   ├── reconciliation.py # Daily comparison with escrow partner records
+│       │   ├── adapters/         # escrow_base.py, escrow_mock.py
+│       │   └── tests/
+│       │
+│       ├── documents/            # Bill of sale, odometer disclosure, signatures
+│       │   ├── models.py         # Document (with content hash), Signature (with audit data)
+│       │   ├── render.py         # HTML template plus data to PDF via WeasyPrint
+│       │   ├── storage.py        # Encrypted upload and presigned URLs
+│       │   ├── templates/documents/  # bill_of_sale.html, odometer_disclosure.html
+│       │   └── adapters/         # esign_base.py, esign_builtin.py
+│       │
+│       ├── mva_guide/            # Maryland rules engine and buyer checklist
+│       │   ├── models.py         # RuleSet, FeeRule, Requirement, ChecklistStep, BuyerChecklist
+│       │   ├── engine.py         # Evaluate rules for a buyer's answers
+│       │   ├── interview.py      # TurboTax-style questions and step generation
+│       │   └── fixtures/
+│       │       └── maryland_v1.json  # Rules with sources and effective dates
+│       │
+│       ├── integrations/         # Outbox and inbound webhooks
+│       │   ├── models.py         # OutboxMessage, InboundWebhook
+│       │   ├── outbox.py         # enqueue() used inside transition()
+│       │   ├── tasks.py          # Outbox sender and webhook processor
+│       │   └── webhooks/         # Signature verification and endpoints per provider
+│       │
+│       ├── notifications/        # SMS, email, in-app messages
+│       │   ├── services.py
+│       │   ├── templates/
+│       │   └── adapters/         # sms_mock.py, email_mock.py, twilio.py
+│       │
+│       ├── assistant/            # AI explanation layer
+│       │   ├── context.py        # Builds structured context from our own data
+│       │   ├── client.py         # LLM client (mock or Anthropic API)
+│       │   ├── guardrails.py     # Response checks before display
+│       │   ├── prompts/          # Versioned system prompts
+│       │   └── api/
+│       │
+│       └── ops/                  # Internal tools
+│           ├── admin.py          # Flagged deals, disputes, stuck deals, reconciliation issues
+│           └── actions.py        # Safe admin actions (always through transition())
+│
+└── frontend/
+    ├── package.json
+    ├── next.config.ts
+    ├── tailwind.config.ts        # Design tokens: colors, spacing, typography
+    ├── components.json           # shadcn/ui config
+    ├── public/
+    │   ├── manifest.webmanifest  # PWA manifest
+    │   └── icons/
+    │
+    ├── app/                      # Next.js App Router
+    │   ├── layout.tsx            # Root layout, viewport-fit=cover, providers
+    │   ├── page.tsx              # Landing page
+    │   ├── (auth)/               # login, register, passkey setup
+    │   ├── deals/
+    │   │   ├── new/              # Start a deal (VIN, price, invite)
+    │   │   └── [dealId]/
+    │   │       ├── page.tsx      # Deal overview and current step
+    │   │       ├── verify/       # Identity verification step
+    │   │       ├── terms/        # Review and accept terms
+    │   │       ├── fund/         # Buyer funds escrow (step-up auth)
+    │   │       ├── handoff/      # Odometer, signing, handoff confirmation
+    │   │       └── release/      # Buyer releases funds (step-up auth)
+    │   ├── checklist/[dealId]/   # Maryland titling checklist and interview
+    │   ├── assistant/            # AI help screen
+    │   └── settings/security/    # Passkeys, TOTP, sessions
+    │
+    ├── components/
+    │   ├── ui/                   # shadcn/ui components (owned code)
+    │   ├── responsive-dialog.tsx # Dialog on desktop, Drawer on mobile
+    │   └── deal/                 # Deal timeline, status badge, fee breakdown, document viewer
+    │
+    ├── hooks/
+    │   └── use-deal.ts           # TanStack Query hook with state-aware polling
+    │
+    └── lib/
+        ├── api/
+        │   ├── client.ts         # Fetch wrapper, auth, idempotency header
+        │   ├── schema.d.ts       # GENERATED by `make types`. Do not edit.
+        │   └── deals.ts          # Deal API calls
+        ├── money.ts              # Cents to display formatting
+        ├── idempotency.ts        # UUID creation per money action
+        └── deal-states.ts        # State labels, descriptions, and step order for the UI
+```
+
+---
+
+## 13. "Where do I go to..." quick reference
+
+| I need to... | Go to |
+|---|---|
+| Add or change a deal state | `backend/apps/deals/states.py`, then everything listed in section 6.4 |
+| Change what a transition requires | `backend/apps/deals/guards.py` plus its tests |
+| Change how state changes are written | `backend/apps/deals/transitions.py` (be very careful) |
+| Add a deal feature (like a new action) | `backend/apps/deals/services.py`, `backend/apps/deals/api/`, then `make types` |
+| Change fee amounts | Settings (`BUYER_FEE_CENTS`, `SELLER_FEE_CENTS`) in `backend/config/settings/base.py` or env vars |
+| Change fee logic | `backend/apps/payments/fees.py` |
+| Record a new kind of money movement | `backend/apps/payments/ledger.py` plus tests that it balances |
+| Swap the escrow provider | Add an adapter in `backend/apps/payments/adapters/`, select it in settings |
+| Swap the identity provider | `backend/apps/identity/adapters/`, select it in settings |
+| Change the title check provider | `backend/apps/vehicles/adapters/` |
+| Add or fix a webhook | `backend/apps/integrations/webhooks/` and `backend/apps/integrations/tasks.py` |
+| Debug a stuck deal | Django Admin, deal event log, outbox messages, `docs/runbooks/` |
+| Change the bill of sale or odometer form | `backend/apps/documents/templates/documents/` |
+| Change how PDFs are generated | `backend/apps/documents/render.py` |
+| Update a Maryland fee or rule | Django Admin for `mva_guide`, and `fixtures/maryland_v1.json`, with a source URL |
+| Change the buyer checklist questions | `backend/apps/mva_guide/interview.py` |
+| Change what the AI knows about a deal | `backend/apps/assistant/context.py` |
+| Change how the AI behaves | `backend/apps/assistant/prompts/` and `guardrails.py` |
+| Change passkey or MFA behavior | `backend/apps/accounts/passkeys.py` and `step_up.py` |
+| Change notifications or message text | `backend/apps/notifications/` |
+| Add an ops admin tool | `backend/apps/ops/` |
+| Change a deal screen | `frontend/app/deals/[dealId]/` |
+| Change polling speed | `frontend/hooks/use-deal.ts` |
+| Change how money is displayed | `frontend/lib/money.ts` |
+| Change a state's label in the UI | `frontend/lib/deal-states.ts` |
+| Add a UI component | `npx shadcn@latest add <component>` into `frontend/components/ui/` |
+| Change colors, spacing, fonts | `frontend/tailwind.config.ts` |
+| Change PWA name or icons | `frontend/public/manifest.webmanifest` and `frontend/public/icons/` |
+| Add an environment variable | `.env.example`, settings, and section 14 of this file |
+| Change CI | `.github/workflows/ci.yml` |
+| Change local services | `docker-compose.yml` |
+
+---
+
+## 14. Environment variables
+
+All variables are listed in `.env.example`. Never commit real values.
+
+| Variable | Purpose |
+|---|---|
+| `DJANGO_SETTINGS_MODULE` | `config.settings.dev`, `test`, or `prod` |
+| `DJANGO_SECRET_KEY` | Django secret key |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `REDIS_URL` | Celery broker and cache |
+| `FIELD_ENCRYPTION_KEY` | Key for field-level encryption |
+| `ALLOWED_HOSTS` | Comma-separated hostnames |
+| `FRONTEND_ORIGIN` | For CORS and passkey relying party origin |
+| `WEBAUTHN_RP_ID` | Passkey relying party ID (the domain) |
+| `BUYER_FEE_CENTS` | Default `9900` |
+| `SELLER_FEE_CENTS` | Default `9900` |
+| `IDENTITY_ADAPTER` | `mock` or `persona` |
+| `TITLE_ADAPTER` | `mock` or `vinaudit` |
+| `ESCROW_ADAPTER` | `mock` (real provider not chosen) |
+| `ESIGN_ADAPTER` | `builtin` or a provider |
+| `SMS_ADAPTER` / `EMAIL_ADAPTER` | `console` or a provider |
+| `AI_ADAPTER` | `mock` or `anthropic` |
+| `ANTHROPIC_API_KEY` | Only if `AI_ADAPTER=anthropic` |
+| `STORAGE_BUCKET`, `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | S3-compatible storage |
+| `SENTRY_DSN` | Error tracking (empty disables) |
+| `NEXT_PUBLIC_API_URL` | Backend URL for the frontend |
+
+---
+
+## 15. Commands
+
+These are Makefile targets. Build step 1 creates the Makefile.
+
+| Command | What it does |
+|---|---|
+| `make up` | Start all services with Docker Compose |
+| `make down` | Stop all services |
+| `make migrate` | Run Django migrations |
+| `make superuser` | Create a Django admin user |
+| `make seed` | Load Maryland rules fixture and demo data |
+| `make test` | Run backend and frontend tests |
+| `make lint` | Run ruff, mypy, ESLint, and TypeScript checks |
+| `make types` | Regenerate the OpenAPI schema and `frontend/lib/api/schema.d.ts` |
+| `make shell` | Open a Django shell |
+| `make logs` | Follow logs for all services |
+
+---
+
+## 16. Build order and definition of done
+
+Work through these in order. Each step should be finished, tested, and demoable before starting the next.
+
+1. **Scaffold.** Repo structure from section 12, Docker Compose, Makefile, backend and frontend skeletons, settings split, `.env.example`, CI.
+   *Done when:* `make up` runs everything, CI passes, Django admin loads, Next.js home page loads.
+2. **Deal state machine.** Models, `states.py`, `guards.py`, `transitions.py`, event log.
+   *Done when:* every allowed transition is tested, every disallowed transition is tested and rejected, events are written for every change.
+3. **Ledger and fees.** Integer cents, balanced transactions, fee calculation from settings.
+   *Done when:* tests prove every transaction balances and fees are never hardcoded.
+4. **Adapters, outbox, webhooks, idempotency.** Mock identity, title, and escrow. Outbox sender. Webhook storage and processing. Idempotency keys.
+   *Done when:* a full deal can run from `created` to `closed` using only mocks and simulated webhooks, and duplicate webhooks and duplicate requests have no effect.
+5. **Documents and signing.** Templates, WeasyPrint rendering, storage, built-in signing with audit data.
+   *Done when:* signed PDFs are generated, hashed, stored privately, and viewable through expiring links.
+6. **Maryland rules engine and checklist.** Models, fixture with sources, interview flow.
+   *Done when:* a buyer's answers produce the right steps, and every rule has a source.
+7. **Frontend flows.** Auth with passkeys, deal screens, responsive dialogs, polling, generated types, PWA setup.
+   *Done when:* two people on two phones can complete a mock deal, and each screen updates within a few seconds of the other.
+8. **AI assistant.** Context builder, prompts, guardrails, mock and real clients.
+   *Done when:* the assistant answers only from context and refuses to invent amounts or rules.
+9. **Ops tools.** Admin views and runbooks for stuck deals, disputes, and reconciliation.
+   *Done when:* every "something went wrong" scenario has an admin path and a runbook.
+10. **Portfolio deploy.** Render or Railway, with mocks on.
+    *Done when:* a public demo runs end to end with a clear "demo mode, no real money" banner.
+
+---
+
+## 17. Working rules for Claude Code and developers
+
+1. **Read this file first** every session. Follow the build order in section 16.
+2. **Comment everything.** Every file starts with a short comment explaining its purpose. Every function and class has a docstring or comment explaining what it does and why. Non-obvious lines get inline comments. The project owner wants code that someone can learn from by reading it.
+3. **Style rule: never use em dashes** in any text, including code comments, docs, commit messages, and UI copy. Use commas, periods, colons, or rewrite the sentence.
+4. **UI copy is human and conversational.** Plain language, no jargon without an explanation.
+5. **Never change deal state outside `transition()`.** Not in views, tasks, admin, scripts, or tests (tests call `transition()` too).
+6. **Never update or delete `DealEvent` rows.**
+7. **Never use floats for money.**
+8. **Never call an external service inside a request handler or inside `transition()`.** Use the outbox.
+9. **Never hardcode fees, taxes, or Maryland rules** outside the settings and the rules engine.
+10. **Never import a specific provider** from business logic. Use the adapter factory.
+11. **Never store ID images, SSNs, or bank account numbers.**
+12. **Tests are required** for every state transition, guard, ledger posting, and money endpoint. Run `make test` and `make lint` before every commit.
+13. **Run `make types`** after any API change, and commit the regenerated file.
+14. **Mocks are clearly labeled.** Anything simulated must say so in the UI while demo mode is on.
+15. **Small, focused commits** with clear messages describing what changed and why.
+16. **Update this file** when you change an architectural decision, add an app, add an environment variable, or change the repo map.
+17. **When unsure about a legal or Maryland-specific detail, do not guess.** Add it to section 18 and leave a clear `TODO(verify)` comment.
+
+---
+
+## 18. Open items and things to verify
+
+### Business and legal (owner action)
+
+- [ ] **Attorney consult.** Bring the exact flow: both parties verified, buyer funds a licensed escrow partner, both sign bill of sale and odometer disclosure at handoff, escrow releases at handoff, flat fee from both parties, buyer titles the car at the MVA using our checklist. Ask: does any part trigger Maryland licensing? What can we legally say about title verification? Does signing after funding work (D12)?
+- [ ] **Title Service Agent license.** Does it allow filing for a transaction we facilitated without being the dealer of record? (Affects v2 only.)
+- [ ] **Escrow partner.** Must support: ACH or bank-link funding for $30,000+, weekend availability, fast verification, vehicle transactions, an API with webhooks, and clear fees. Compare several providers, and confirm whether each actually holds funds as escrow or only moves money.
+- [ ] **Escrow fee handling.** Absorbed into the $198 or passed through? This decides profitability.
+- [ ] **Persona startup program terms** (unverified).
+
+### Maryland facts to verify with official sources (MVA, Maryland Code)
+
+- [ ] Current vehicle titling (excise) tax rate and how it is calculated for private sales
+- [ ] Title fee and registration fees by vehicle class
+- [ ] Maryland State Inspection requirements for a used car bought in a private sale
+- [ ] Emissions (VEIP) requirements by county
+- [ ] Plates: do they stay with the seller, and what the seller must do with them
+- [ ] What a seller should do on the day of the sale to protect themselves from liability
+- [ ] Required contents of a Maryland bill of sale, and which MVA forms apply
+- [ ] Odometer disclosure requirements and exemptions for older vehicles
+- [ ] How the buyer can legally drive the car home after a private sale
+- [ ] Ask a dealership title clerk how private party Maryland titles commonly go wrong
+
+---
+
+## 19. Glossary
+
+| Term | Meaning |
+|---|---|
+| **Facilitator** | RightCar's model: we help the sale happen but are never the buyer, seller, or holder of funds |
+| **Pass-through dealer** | A licensed dealer that buys and immediately resells a car. We rejected this model (D1). |
+| **Escrow** | A licensed third party holds the buyer's money until conditions are met |
+| **Lien** | A lender's legal claim on a car until the loan is paid off. v1 excludes cars with liens. |
+| **NMVTIS** | National Motor Vehicle Title Information System, a federal title history database accessed through approved providers |
+| **VIN** | Vehicle Identification Number |
+| **NHTSA vPIC** | Free government API that decodes VINs |
+| **MVA** | Maryland Motor Vehicle Administration |
+| **TT&L** | Tax, title, and license (registration and tags) |
+| **VEIP** | Maryland's Vehicle Emissions Inspection Program |
+| **Title Service Agent** | A Maryland-licensed business that processes MVA paperwork for others |
+| **State machine** | A defined list of states and the only allowed moves between them |
+| **Guard** | A condition that must be true before a transition is allowed |
+| **Event log** | Append-only record of everything that happened in a deal |
+| **Outbox** | Table of pending external calls written in the same transaction as a state change |
+| **Idempotency key** | A unique ID that makes a repeated request safe to retry |
+| **Double-entry ledger** | Accounting where every movement has matching debits and credits that sum to zero |
+| **Adapter** | A class that hides a specific provider behind a common interface |
+| **Step-up auth** | Extra verification (passkey or code) required right before a sensitive action |
+| **Passkey / WebAuthn** | Passwordless, phishing-resistant login using Face ID, fingerprint, or a device PIN |
+| **PWA** | Progressive Web App, a website that installs and behaves like a native app |
+| **FTC Safeguards Rule** | Federal rule requiring a security program for businesses handling consumer financial data |
