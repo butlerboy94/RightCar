@@ -34,6 +34,7 @@ If you change an architectural decision, update this file in the same pull reque
 17. Working rules for Claude Code and developers
 18. Open items and things to verify
 19. Glossary
+20. Build log and change tracking
 
 ---
 
@@ -472,6 +473,7 @@ rightcar/
 │
 ├── docs/
 │   ├── decisions/                # Longer write-ups for decisions in section 3, if needed
+│   ├── BUILD_LOG.md               # Dated log of changes and errors, updated every session (section 20)
 │   ├── maryland/
 │   │   └── sources.md            # Official sources for every Maryland rule and fee
 │   ├── runbooks/                 # Step-by-step guides for ops (stuck deal, dispute, failed webhook)
@@ -746,8 +748,9 @@ Work through these in order. Each step should be finished, tested, and demoable 
 13. **Run `make types`** after any API change, and commit the regenerated file.
 14. **Mocks are clearly labeled.** Anything simulated must say so in the UI while demo mode is on.
 15. **Small, focused commits** with clear messages describing what changed and why.
-16. **Update this file** when you change an architectural decision, add an app, add an environment variable, or change the repo map.
+16. **Update `CLAUDE.md` and `README.md` continuously, not just at milestones.** The moment an architectural decision changes, an app or environment variable is added, or the repo map changes, update `CLAUDE.md` in the same commit. Check off `README.md` build-progress items the moment they are actually done and verified, not when the code is merely started. See section 20.
 17. **When unsure about a legal or Maryland-specific detail, do not guess.** Add it to section 18 and leave a clear `TODO(verify)` comment.
+18. **Log changes and errors as you go**, in `docs/BUILD_LOG.md` (section 20). This is separate from the decision log: it is a terse, dated running record of what happened each session, including anything that cost real time to diagnose, so the next session does not rediscover the same problem from scratch.
 
 ---
 
@@ -804,3 +807,24 @@ Checkboxes for these items are tracked in `README.md` (so there is one place pro
 | **Passkey / WebAuthn** | Passwordless, phishing-resistant login using Face ID, fingerprint, or a device PIN |
 | **PWA** | Progressive Web App, a website that installs and behaves like a native app |
 | **FTC Safeguards Rule** | Federal rule requiring a security program for businesses handling consumer financial data |
+
+---
+
+## 20. Build log and change tracking
+
+`CLAUDE.md` and `README.md` are only useful if they stay accurate as the build progresses, not just at milestones. Each document has a specific job:
+
+- **`CLAUDE.md`** owns the decision log (section 3) for architectural decisions, and the repo map (section 12) and "where do I go to" table (section 13) for structure. Update it in the same commit as the change, per rule 16 in section 17.
+- **`README.md`** owns the checkbox progress tracker in "Build progress." Check items off the moment they are actually done and verified, not when the code is merely started.
+- **`docs/BUILD_LOG.md`** is the running, dated log for everything that does not rise to an architectural decision: what changed in a session, errors hit and how they were resolved, dead ends tried and abandoned. Newest entry first, one entry per session or per notable change, in this shape:
+
+  ```
+  ## 2026-09-23
+  - Scaffolded backend/frontend skeletons (build step 1).
+  - Error: WeasyPrint failed to import in the Docker image because Pango wasn't installed.
+    Fixed by adding the OS package install step to backend/Dockerfile before pip install.
+  - Decision: chose pnpm over npm for the frontend, see CLAUDE.md section 4.
+  ```
+
+- The build log is not a decision log: entries can be terse, they do not need a "why it changed" writeup like section 3, and they are never edited after the fact except to fix a typo. If something logged here turns out to be an actual architectural decision, promote it into section 3 and have the log entry reference it instead of duplicating it.
+- Log anything that cost real time to diagnose: a broken build, a wrong assumption, a library version mismatch, a provider quirk, a mock that did not match the real provider's behavior. The point is that the next session, human or Claude Code, does not rediscover the same problem from scratch.

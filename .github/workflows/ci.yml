@@ -1,0 +1,72 @@
+# Lint, typecheck, and tests for backend and frontend on every push. See
+# CLAUDE.md section 4 and 15. Backend tests run against a real Postgres
+# service container, not sqlite, because the state machine relies on
+# SELECT FOR UPDATE row locking (CLAUDE.md section 5.1) that sqlite can't
+# exercise honestly.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rightcar
+          POSTGRES_USER: rightcar
+          POSTGRES_PASSWORD: rightcar
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U rightcar"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      DJANGO_SECRET_KEY: ci-test-key
+      DATABASE_URL: postgres://rightcar:rightcar@localhost:5432/rightcar
+      REDIS_URL: redis://localhost:6379/0
+      FIELD_ENCRYPTION_KEY: ci-test-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: mypy .
+      - run: pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm exec tsc --noEmit
+      - run: pnpm build

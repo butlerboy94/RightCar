@@ -1,0 +1,7 @@
+# sharp (next/image optimization) and unrs-resolver (eslint's resolver)
+# both ship native binaries built via a postinstall script. pnpm blocks
+# install scripts by default as a supply-chain safety measure, these two
+# are well known, required for next build to work, and safe to allow.
+allowBuilds:
+  sharp: true
+  unrs-resolver: true

@@ -1,0 +1,12 @@
+# Keeps host-only artifacts (a local venv, caches, pycache) out of the
+# build context, same reasoning as frontend/.dockerignore.
+__pycache__
+*.pyc
+.venv
+venv
+.git
+.mypy_cache
+.ruff_cache
+.pytest_cache
+staticfiles
+*.sqlite3

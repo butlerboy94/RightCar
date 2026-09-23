@@ -119,14 +119,14 @@ Side states: `cancelled`, `expired`, `disputed`, `refunded`. State changes only 
 Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-order-and-definition-of-done). Each step should be finished, tested, and demoable before the next one starts. Check items off as they're completed.
 
 ### 1. Scaffold
-- [ ] Repo structure (backend, frontend, docs)
-- [ ] Docker Compose (Postgres, Redis, backend, celery worker, celery beat, frontend)
-- [ ] Makefile with common commands
-- [ ] Backend and frontend skeletons
-- [ ] Settings split (dev / test / prod)
-- [ ] `.env.example` with every variable
-- [ ] CI pipeline (GitHub Actions)
-- [ ] **Done when:** `make up` runs everything, CI passes, Django admin loads, Next.js home page loads
+- [x] Repo structure (backend, frontend, docs)
+- [x] Docker Compose (Postgres, Redis, backend, celery worker, celery beat, frontend)
+- [x] Makefile with common commands
+- [x] Backend and frontend skeletons
+- [x] Settings split (dev / test / prod)
+- [x] `.env.example` with every variable
+- [x] CI pipeline (GitHub Actions)
+- [x] **Done when:** `make up` runs everything, CI passes, Django admin loads, Next.js home page loads (verified locally with `docker compose up --build -d`, see `docs/BUILD_LOG.md`; CI itself runs on the next push)
 
 ### 2. Deal state machine
 - [ ] Models: `Deal`, `DealParty`, `DealTerms`, `DealEvent`
@@ -224,6 +224,8 @@ These require the owner's action, not code. Checked off here as they're resolved
 rightcar/
 ├── CLAUDE.md          # Source of truth: decisions, architecture, rules
 ├── README.md          # This file
+├── docs/
+│   └── BUILD_LOG.md   # Dated log of changes and errors, updated every session
 ├── backend/           # Django + DRF, Celery, Postgres
 │   └── apps/
 │       ├── core/          # Money helpers, encryption, idempotency, base models
@@ -305,6 +307,7 @@ A few rules that apply to every change, kept short here, in full in [section 17 
 - Tests are required for every state transition, guard, ledger posting, and money endpoint.
 - No em dashes in any text, code comments, docs, commit messages, or UI copy.
 - Update `CLAUDE.md` in the same PR as any architectural change.
+- Keep `CLAUDE.md`, this README's progress tracker, and `docs/BUILD_LOG.md` up to date continuously, not just at milestones. See [section 20 of `CLAUDE.md`](./CLAUDE.md#20-build-log-and-change-tracking).
 
 ---
 

@@ -1,0 +1,17 @@
+{
+  "name": "RightCar",
+  "short_name": "RightCar",
+  "description": "Maryland private party car sales, verified, escrow protected, and simple.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

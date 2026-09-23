@@ -1,0 +1,8 @@
+# Without this, `COPY . .` in frontend/Dockerfile would copy the host's
+# node_modules (built for whatever OS this runs on) over the Linux
+# node_modules pnpm just installed inside the image, and ship a stale
+# .next build.
+node_modules
+.next
+.git
+*.log
