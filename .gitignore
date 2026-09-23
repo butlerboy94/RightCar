@@ -3,6 +3,9 @@
 # at any depth, so these cover both backend/ and frontend/.
 
 # --- Python / Django (backend) ---
+# Celery beat's local schedule database, written into backend/ because
+# it's bind-mounted into the celery_beat container (docker-compose.yml).
+celerybeat-schedule
 __pycache__/
 *.py[cod]
 *.egg-info/
