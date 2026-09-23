@@ -1,0 +1,243 @@
+# Use cases: the actions a person (or a later build step's webhook
+# handler) actually performs on a deal. Each one records whatever data
+# the action produced, then calls transition() when that action completes
+# a state's guard conditions. Where two independent facts both have to be
+# true before a move is allowed (both parties verified, both accepted
+# terms, both confirmed handoff), the function only attempts the
+# transition once the second fact lands, so a service call never raises
+# a GuardError just because the OTHER party hasn't acted yet.
+from django.utils import timezone
+
+from apps.payments.fees import get_buyer_fee_cents, get_seller_fee_cents
+
+from .models import Deal, DealParty, DealRole, DealTerms
+from .states import DealState
+from .transitions import transition
+
+
+def create_deal(*, creator, role: str, vin: str, asking_price_cents: int) -> Deal:
+    """Starts a new deal. The creator takes one role (buyer or seller),
+    state starts at 'created'. Does not transition anything, 'invited'
+    only happens once the other party is added."""
+    deal = Deal.objects.create(created_by=creator, vin=vin, asking_price_cents=asking_price_cents)
+    DealParty.objects.create(deal=deal, role=role, user=creator)
+    return deal
+
+
+def invite_second_party(*, deal: Deal, invited_contact: str, actor=None) -> Deal:
+    """Adds the other party as an invited contact and moves the deal to
+    'invited'. CLAUDE.md section 6.3: triggered by the deal creator."""
+    creator_party = deal.parties.get(user_id=deal.created_by_id)
+    other_role = DealRole.SELLER if creator_party.role == DealRole.BUYER else DealRole.BUYER
+    DealParty.objects.create(deal=deal, role=other_role, invited_contact=invited_contact)
+    return transition(
+        deal_id=deal.id,
+        to_state=DealState.INVITED,
+        actor=actor,
+        event_type="party_invited",
+        data={"invited_contact": invited_contact},
+    )
+
+
+def verify_party_identity(*, party: DealParty, actor=None) -> Deal:
+    """Records one party's identity verification result. Moves the deal
+    to 'parties_verified' once both parties are done. Real identity
+    provider integration lands in build step 4."""
+    party.identity_verified_at = timezone.now()
+    party.save(update_fields=["identity_verified_at", "updated_at"])
+    deal = party.deal
+    if not deal.parties.filter(identity_verified_at__isnull=True).exists():
+        return transition(
+            deal_id=deal.id,
+            to_state=DealState.PARTIES_VERIFIED,
+            actor=actor,
+            event_type="identity_verified",
+        )
+    return deal
+
+
+def verify_vehicle(
+    *,
+    deal: Deal,
+    title_check_passed: bool,
+    has_lien: bool,
+    maryland_title: bool,
+    seller_name_matches_identity: bool,
+    actor=None,
+) -> Deal:
+    """Records the VIN decode and title check outcome and attempts the
+    move to 'vehicle_verified'. Real NHTSA vPIC / NMVTIS-provider
+    integration lands in build step 4, this just records the result
+    whoever calls it produced."""
+    deal.vin_decoded_at = timezone.now()
+    deal.title_check_passed = title_check_passed
+    deal.has_lien = has_lien
+    deal.maryland_title = maryland_title
+    deal.seller_name_matches_identity = seller_name_matches_identity
+    deal.save(
+        update_fields=[
+            "vin_decoded_at",
+            "title_check_passed",
+            "has_lien",
+            "maryland_title",
+            "seller_name_matches_identity",
+            "updated_at",
+        ]
+    )
+    return transition(
+        deal_id=deal.id, to_state=DealState.VEHICLE_VERIFIED, actor=actor, event_type="vehicle_verified"
+    )
+
+
+def propose_terms(*, deal: Deal, price_cents: int, handoff_details: str = "") -> DealTerms:
+    """Creates a new, immutable terms version. Fees are locked in now from
+    settings (CLAUDE.md section 7 rule 5), never typed as a literal."""
+    last = deal.terms_versions.first()  # DealTerms.Meta.ordering is -version
+    version = (last.version + 1) if last else 1
+    return DealTerms.objects.create(
+        deal=deal,
+        version=version,
+        price_cents=price_cents,
+        buyer_fee_cents=get_buyer_fee_cents(),
+        seller_fee_cents=get_seller_fee_cents(),
+        handoff_details=handoff_details,
+    )
+
+
+def accept_terms(*, terms: DealTerms, role: str, actor=None) -> Deal:
+    """Records one party's acceptance of a specific terms version. Moves
+    the deal to 'terms_agreed' once both parties accepted the SAME
+    version (a new version created after one accepts starts over)."""
+    now = timezone.now()
+    if role == DealRole.BUYER:
+        terms.accepted_by_buyer_at = now
+        terms.save(update_fields=["accepted_by_buyer_at", "updated_at"])
+    elif role == DealRole.SELLER:
+        terms.accepted_by_seller_at = now
+        terms.save(update_fields=["accepted_by_seller_at", "updated_at"])
+    else:
+        raise ValueError(f"Unknown role: {role!r}")
+
+    deal = terms.deal
+    if terms.accepted_by_buyer_at and terms.accepted_by_seller_at:
+        return transition(
+            deal_id=deal.id,
+            to_state=DealState.TERMS_AGREED,
+            actor=actor,
+            event_type="terms_accepted",
+            data={"terms_version": terms.version},
+        )
+    return deal
+
+
+def fund_deal(*, deal: Deal, funded_amount_cents: int, actor=None) -> Deal:
+    """Records the escrow partner's funding confirmation. Real escrow
+    webhook integration lands in build step 4."""
+    deal.funded_amount_cents = funded_amount_cents
+    deal.save(update_fields=["funded_amount_cents", "updated_at"])
+    return transition(
+        deal_id=deal.id,
+        to_state=DealState.FUNDED,
+        actor=actor,
+        event_type="escrow_funded",
+        data={"amount_cents": funded_amount_cents},
+    )
+
+
+def record_odometer(*, deal: Deal, odometer_reading_miles: int) -> Deal:
+    """Records the mileage at handoff. Does not transition anything by
+    itself, sign_documents() does once both signatures are in."""
+    deal.odometer_reading_miles = odometer_reading_miles
+    deal.save(update_fields=["odometer_reading_miles", "updated_at"])
+    return deal
+
+
+def sign_documents(*, deal: Deal, actor=None) -> Deal:
+    """Records that both parties signed both documents and moves the deal
+    to 'documents_signed'. Real per-document, per-party Signature rows
+    land in build step 5 (apps.documents), this records the completed
+    outcome for now."""
+    deal.documents_fully_signed_at = timezone.now()
+    deal.save(update_fields=["documents_fully_signed_at", "updated_at"])
+    return transition(
+        deal_id=deal.id, to_state=DealState.DOCUMENTS_SIGNED, actor=actor, event_type="documents_signed"
+    )
+
+
+def confirm_handoff(*, deal: Deal, role: str, actor=None) -> Deal:
+    """Records one party's handoff confirmation. Moves the deal to
+    'handoff_confirmed' once both have confirmed."""
+    now = timezone.now()
+    if role == DealRole.BUYER:
+        deal.buyer_confirmed_handoff_at = now
+        deal.save(update_fields=["buyer_confirmed_handoff_at", "updated_at"])
+    elif role == DealRole.SELLER:
+        deal.seller_confirmed_handoff_at = now
+        deal.save(update_fields=["seller_confirmed_handoff_at", "updated_at"])
+    else:
+        raise ValueError(f"Unknown role: {role!r}")
+
+    if deal.buyer_confirmed_handoff_at and deal.seller_confirmed_handoff_at:
+        return transition(
+            deal_id=deal.id, to_state=DealState.HANDOFF_CONFIRMED, actor=actor, event_type="handoff_confirmed"
+        )
+    return deal
+
+
+def approve_release(*, deal: Deal, actor=None) -> Deal:
+    """Buyer approves release. Step-up auth enforcement (passkey, 5
+    minute window) lands with apps.accounts.step_up in a later build
+    step, this only records that approval happened. Does not transition
+    by itself, confirm_escrow_release() does, matching CLAUDE.md section
+    6.3: 'to funds_released' is triggered by the escrow webhook, which
+    always arrives after the buyer's approval in the real flow."""
+    deal.buyer_approved_release_at = timezone.now()
+    deal.save(update_fields=["buyer_approved_release_at", "updated_at"])
+    return deal
+
+
+def confirm_escrow_release(*, deal: Deal, actor=None) -> Deal:
+    """Records the escrow partner's release confirmation and moves the
+    deal to 'funds_released'. Real escrow webhook integration lands in
+    build step 4."""
+    deal.escrow_release_confirmed = True
+    deal.save(update_fields=["escrow_release_confirmed", "updated_at"])
+    return transition(
+        deal_id=deal.id, to_state=DealState.FUNDS_RELEASED, actor=actor, event_type="funds_released"
+    )
+
+
+def close_deal(*, deal: Deal, actor=None) -> Deal:
+    """Closes the deal once the ledger balances. Real balance check lands
+    in build step 3 (apps.payments.ledger), this records the completed
+    outcome for now."""
+    deal.ledger_balanced = True
+    deal.save(update_fields=["ledger_balanced", "updated_at"])
+    return transition(deal_id=deal.id, to_state=DealState.CLOSED, actor=actor, event_type="deal_closed")
+
+
+def cancel_deal(*, deal: Deal, actor=None) -> Deal:
+    return transition(deal_id=deal.id, to_state=DealState.CANCELLED, actor=actor, event_type="deal_cancelled")
+
+
+def expire_deal(*, deal: Deal, actor=None) -> Deal:
+    return transition(deal_id=deal.id, to_state=DealState.EXPIRED, actor=actor, event_type="deal_expired")
+
+
+def dispute_deal(*, deal: Deal, actor=None, reason: str = "") -> Deal:
+    return transition(
+        deal_id=deal.id,
+        to_state=DealState.DISPUTED,
+        actor=actor,
+        event_type="deal_disputed",
+        data={"reason": reason},
+    )
+
+
+def refund_deal(*, deal: Deal, actor=None) -> Deal:
+    """Records the escrow partner's refund confirmation and moves the
+    deal to 'refunded'. Real escrow webhook integration lands in build
+    step 4."""
+    deal.escrow_refund_confirmed = True
+    deal.save(update_fields=["escrow_refund_confirmed", "updated_at"])
+    return transition(deal_id=deal.id, to_state=DealState.REFUNDED, actor=actor, event_type="deal_refunded")

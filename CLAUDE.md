@@ -525,8 +525,8 @@ rightcar/
 │       │   ├── services.py       # Use cases: create deal, invite, accept terms, cancel, etc.
 │       │   ├── tasks.py          # Expiration checks and other scheduled work
 │       │   ├── admin.py          # Read-only event log, safe ops actions that call transition()
-│       │   ├── api/              # serializers.py, views.py, urls.py
-│       │   └── tests/            # test_states.py, test_transitions.py, test_guards.py, test_api.py
+│       │   ├── api/              # serializers.py, views.py, urls.py (not built yet, no frontend needs it before build step 7)
+│       │   └── tests/            # factories.py, builders.py, test_states.py, test_guards.py, test_transitions.py, test_transition_edges.py, test_services.py, test_api.py (later)
 │       │
 │       ├── payments/             # Escrow and ledger
 │       │   ├── models.py         # EscrowTransaction, LedgerAccount, LedgerTransaction, LedgerEntry
@@ -765,6 +765,7 @@ Checkboxes for these items are tracked in `README.md` (so there is one place pro
 - **Escrow partner.** Must support: ACH or bank-link funding for $30,000+, weekend availability, fast verification, vehicle transactions, an API with webhooks, and clear fees. Compare several providers, and confirm whether each actually holds funds as escrow or only moves money.
 - **Escrow fee handling.** Absorbed into the $198 or passed through? This decides profitability.
 - **Persona startup program terms** (unverified).
+- **Per-state timeout durations.** How long an unresponsive deal sits in each state (`created`, `invited`, and so on) before it auto-expires is not defined anywhere yet. Needed before `apps/deals/tasks.py`'s expiration sweep can be written and scheduled in `config/celery.py`'s `beat_schedule`.
 
 ### Maryland facts to verify with official sources (MVA, Maryland Code)
 

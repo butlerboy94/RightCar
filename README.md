@@ -129,12 +129,12 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 - [x] **Done when:** `make up` runs everything, CI passes, Django admin loads, Next.js home page loads (verified locally with `docker compose up --build -d`, see `docs/BUILD_LOG.md`; CI itself runs on the next push)
 
 ### 2. Deal state machine
-- [ ] Models: `Deal`, `DealParty`, `DealTerms`, `DealEvent`
-- [ ] `states.py` (allowed transitions)
-- [ ] `guards.py` (guard conditions per transition)
-- [ ] `transitions.py` (the only way to change deal state)
-- [ ] Append-only event log
-- [ ] **Done when:** every allowed transition is tested, every disallowed transition is tested and rejected, events are written for every change
+- [x] Models: `Deal`, `DealParty`, `DealTerms`, `DealEvent`
+- [x] `states.py` (allowed transitions)
+- [x] `guards.py` (guard conditions per transition)
+- [x] `transitions.py` (the only way to change deal state)
+- [x] Append-only event log
+- [x] **Done when:** every allowed transition is tested, every disallowed transition is tested and rejected, events are written for every change (42 tests, every edge in the graph covered, see `docs/BUILD_LOG.md`)
 
 ### 3. Ledger and fees
 - [ ] Integer-cents money handling throughout
@@ -204,6 +204,7 @@ These require the owner's action, not code. Checked off here as they're resolved
 - [ ] Choose an escrow partner (ACH for $30k+, weekend availability, API + webhooks, vehicle transactions)
 - [ ] Decide how the escrow partner's own fee is handled (absorbed vs. passed through)
 - [ ] Verify Persona's startup program terms
+- [ ] Decide per-state timeout durations for auto-expiring unresponsive deals
 
 **Maryland facts to verify against official sources**
 - [ ] Vehicle titling (excise) tax rate and calculation for private sales

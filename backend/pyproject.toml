@@ -48,6 +48,9 @@ include = ["config*", "apps*"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Django generates these, and generated code doesn't follow our import
+# order or comment conventions, nothing to fix here.
+extend-exclude = ["*/migrations/*"]
 
 [tool.ruff.lint]
 # E/F: pyflakes and pycodestyle errors. I: import sorting. UP: modern
