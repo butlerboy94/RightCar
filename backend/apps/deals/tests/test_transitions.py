@@ -9,6 +9,7 @@ from apps.deals.models import Deal, DealEvent, DealParty, DealRole
 from apps.deals.states import DealState
 from apps.deals.tests.factories import SAMPLE_VIN, UserFactory
 from apps.deals.transitions import TransitionError, transition
+from apps.payments import ledger
 
 pytestmark = pytest.mark.django_db
 
@@ -133,6 +134,13 @@ def test_full_happy_path_reaches_closed():
     # handoff_confirmed (on the second confirmation only), funds_released,
     # closed = 9 transitions.
     assert DealEvent.objects.filter(deal=deal).count() == 9
+
+    # The ledger settled: nothing left in escrow, the seller's payable
+    # cleared, and the platform recognized exactly buyer_fee + seller_fee
+    # in revenue for this deal (CLAUDE.md section 7).
+    assert ledger.get_balance_cents(ledger.escrow_held_account_code(deal)) == 0
+    assert ledger.get_balance_cents(ledger.seller_payable_account_code(deal)) == 0
+    assert ledger.fee_revenue_recognized_for_deal(deal) is True
 
 
 def test_cancel_allowed_before_funding_but_not_after():

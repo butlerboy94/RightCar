@@ -4,6 +4,7 @@ import pytest
 
 from apps.deals.guards import (
     GuardError,
+    guard_closed,
     guard_funded,
     guard_invited,
     guard_parties_verified,
@@ -12,6 +13,7 @@ from apps.deals.guards import (
 )
 from apps.deals.models import Deal, DealParty, DealRole, DealTerms
 from apps.deals.tests.factories import SAMPLE_VIN, UserFactory
+from apps.payments import ledger
 
 pytestmark = pytest.mark.django_db
 
@@ -148,3 +150,47 @@ def test_guard_funded_passes_with_exact_total():
     )
     deal.funded_amount_cents = 2_509_900
     guard_funded(deal)
+
+
+# --- guard_closed ---
+
+
+def test_guard_closed_rejects_when_never_funded():
+    # A zero escrow balance looks the same whether the deal was never
+    # funded or was already fully settled, either way there's nothing to
+    # close.
+    deal, _buyer = make_deal()
+    with pytest.raises(GuardError):
+        guard_closed(deal)
+
+
+def test_guard_closed_rejects_when_funded_but_escrow_not_yet_settled():
+    deal, _buyer = make_deal()
+    terms = DealTerms.objects.create(
+        deal=deal, version=1, price_cents=2_500_000, buyer_fee_cents=9900, seller_fee_cents=9900
+    )
+    ledger.post_funding(deal=deal, terms=terms)
+    with pytest.raises(GuardError, match="settled"):
+        guard_closed(deal)
+
+
+def test_guard_closed_rejects_when_revenue_not_yet_recognized():
+    deal, _buyer = make_deal()
+    terms = DealTerms.objects.create(
+        deal=deal, version=1, price_cents=2_500_000, buyer_fee_cents=9900, seller_fee_cents=9900
+    )
+    ledger.post_funding(deal=deal, terms=terms)
+    ledger.settle_escrow(deal=deal, terms=terms, description="settled")
+    with pytest.raises(GuardError, match="revenue"):
+        guard_closed(deal)
+
+
+def test_guard_closed_passes_once_escrow_settled_and_revenue_recognized():
+    deal, _buyer = make_deal()
+    terms = DealTerms.objects.create(
+        deal=deal, version=1, price_cents=2_500_000, buyer_fee_cents=9900, seller_fee_cents=9900
+    )
+    ledger.post_funding(deal=deal, terms=terms)
+    ledger.settle_escrow(deal=deal, terms=terms, description="settled")
+    ledger.recognize_fee_revenue(deal=deal, terms=terms)
+    guard_closed(deal)

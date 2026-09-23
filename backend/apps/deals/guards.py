@@ -90,8 +90,17 @@ def guard_funds_released(deal: Deal) -> None:
 
 
 def guard_closed(deal: Deal) -> None:
-    if not deal.ledger_balanced:
-        raise GuardError("The ledger transaction must balance before closing.")
+    # Import here, not at module level: apps.payments imports apps.deals
+    # (LedgerTransaction.deal), so importing it back at the top of this
+    # file would be a circular import at app-loading time.
+    from apps.payments import ledger
+
+    if ledger.get_balance_cents(ledger.escrow_held_account_code(deal)) != 0:
+        raise GuardError("Escrow has not been fully settled for this deal yet.")
+    if ledger.get_balance_cents(ledger.seller_payable_account_code(deal)) != 0:
+        raise GuardError("The seller has not been paid out yet.")
+    if not ledger.fee_revenue_recognized_for_deal(deal):
+        raise GuardError("Platform fee revenue has not been recognized for this deal yet.")
 
 
 def guard_cancelled(deal: Deal) -> None:

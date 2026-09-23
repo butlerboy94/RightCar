@@ -137,10 +137,10 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 - [x] **Done when:** every allowed transition is tested, every disallowed transition is tested and rejected, events are written for every change (42 tests, every edge in the graph covered, see `docs/BUILD_LOG.md`)
 
 ### 3. Ledger and fees
-- [ ] Integer-cents money handling throughout
-- [ ] Balanced double-entry ledger transactions
-- [ ] Fee calculation from settings (`BUYER_FEE_CENTS`, `SELLER_FEE_CENTS`)
-- [ ] **Done when:** tests prove every transaction balances and fees are never hardcoded
+- [x] Integer-cents money handling throughout
+- [x] Balanced double-entry ledger transactions
+- [x] Fee calculation from settings (`BUYER_FEE_CENTS`, `SELLER_FEE_CENTS`)
+- [x] **Done when:** tests prove every transaction balances and fees are never hardcoded (55 tests total, see `docs/BUILD_LOG.md`)
 
 ### 4. Adapters, outbox, webhooks, idempotency
 - [ ] Mock identity adapter

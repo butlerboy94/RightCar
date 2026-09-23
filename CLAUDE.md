@@ -529,12 +529,13 @@ rightcar/
 │       │   └── tests/            # factories.py, builders.py, test_states.py, test_guards.py, test_transitions.py, test_transition_edges.py, test_services.py, test_api.py (later)
 │       │
 │       ├── payments/             # Escrow and ledger
-│       │   ├── models.py         # EscrowTransaction, LedgerAccount, LedgerTransaction, LedgerEntry
+│       │   ├── models.py         # LedgerAccount, LedgerTransaction, LedgerEntry (EscrowTransaction lands in build step 4 with the escrow adapter)
 │       │   ├── fees.py           # Fee calculation, reads settings only
-│       │   ├── ledger.py         # Post balanced transactions, balance checks
-│       │   ├── reconciliation.py # Daily comparison with escrow partner records
-│       │   ├── adapters/         # escrow_base.py, escrow_mock.py
-│       │   └── tests/
+│       │   ├── ledger.py         # Post balanced transactions, balance checks, the deal-lifecycle postings (funded, closed, refunded)
+│       │   ├── admin.py          # Read-only ledger browser for ops
+│       │   ├── reconciliation.py # Daily comparison with escrow partner records (build step 4+, needs the escrow adapter first)
+│       │   ├── adapters/         # escrow_base.py, escrow_mock.py (build step 4)
+│       │   └── tests/            # test_ledger.py, test_fees.py
 │       │
 │       ├── documents/            # Bill of sale, odometer disclosure, signatures
 │       │   ├── models.py         # Document (with content hash), Signature (with audit data)

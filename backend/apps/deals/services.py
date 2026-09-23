@@ -6,8 +6,10 @@
 # terms, both confirmed handoff), the function only attempts the
 # transition once the second fact lands, so a service call never raises
 # a GuardError just because the OTHER party hasn't acted yet.
+from django.db import transaction as db_transaction
 from django.utils import timezone
 
+from apps.payments import ledger
 from apps.payments.fees import get_buyer_fee_cents, get_seller_fee_cents
 
 from .models import Deal, DealParty, DealRole, DealTerms
@@ -131,17 +133,26 @@ def accept_terms(*, terms: DealTerms, role: str, actor=None) -> Deal:
 
 
 def fund_deal(*, deal: Deal, funded_amount_cents: int, actor=None) -> Deal:
-    """Records the escrow partner's funding confirmation. Real escrow
-    webhook integration lands in build step 4."""
+    """Records the escrow partner's funding confirmation, moves the deal
+    to 'funded', and posts the ledger entry for the money landing in
+    escrow. The transition happens first: if funded_amount_cents doesn't
+    match the agreed total, guard_funded rejects it before anything gets
+    posted to the ledger. Real escrow webhook integration lands in build
+    step 4."""
     deal.funded_amount_cents = funded_amount_cents
     deal.save(update_fields=["funded_amount_cents", "updated_at"])
-    return transition(
-        deal_id=deal.id,
-        to_state=DealState.FUNDED,
-        actor=actor,
-        event_type="escrow_funded",
-        data={"amount_cents": funded_amount_cents},
-    )
+    with db_transaction.atomic():
+        deal = transition(
+            deal_id=deal.id,
+            to_state=DealState.FUNDED,
+            actor=actor,
+            event_type="escrow_funded",
+            data={"amount_cents": funded_amount_cents},
+        )
+        terms = deal.terms_versions.first()
+        assert terms is not None, "guard_funded already guarantees a terms version exists"
+        ledger.post_funding(deal=deal, terms=terms)
+    return deal
 
 
 def record_odometer(*, deal: Deal, odometer_reading_miles: int) -> Deal:
@@ -208,12 +219,19 @@ def confirm_escrow_release(*, deal: Deal, actor=None) -> Deal:
 
 
 def close_deal(*, deal: Deal, actor=None) -> Deal:
-    """Closes the deal once the ledger balances. Real balance check lands
-    in build step 3 (apps.payments.ledger), this records the completed
-    outcome for now."""
-    deal.ledger_balanced = True
-    deal.save(update_fields=["ledger_balanced", "updated_at"])
-    return transition(deal_id=deal.id, to_state=DealState.CLOSED, actor=actor, event_type="deal_closed")
+    """Settles escrow (clears escrow_held and seller_payable), recognizes
+    the platform's fee revenue, and moves the deal to 'closed'. Posted
+    before the transition this time, not after: guard_closed checks the
+    ledger itself balances, so the posting has to exist first for the
+    guard to see it. Wrapped in one atomic block so a guard rejection
+    rolls back the postings too, never leaving an orphaned entry."""
+    terms = deal.terms_versions.first()
+    assert terms is not None, "reaching funds_released already guarantees a terms version exists"
+    with db_transaction.atomic():
+        ledger.settle_escrow(deal=deal, terms=terms, description="Escrow settled, seller paid")
+        ledger.recognize_fee_revenue(deal=deal, terms=terms)
+        deal = transition(deal_id=deal.id, to_state=DealState.CLOSED, actor=actor, event_type="deal_closed")
+    return deal
 
 
 def cancel_deal(*, deal: Deal, actor=None) -> Deal:
@@ -235,9 +253,21 @@ def dispute_deal(*, deal: Deal, actor=None, reason: str = "") -> Deal:
 
 
 def refund_deal(*, deal: Deal, actor=None) -> Deal:
-    """Records the escrow partner's refund confirmation and moves the
-    deal to 'refunded'. Real escrow webhook integration lands in build
-    step 4."""
+    """Records the escrow partner's refund confirmation, moves the deal
+    to 'refunded', and settles escrow back out, same entries as closing's
+    settle_escrow step, just meaning the cash went back to the buyer
+    instead of out to the seller. No fee is ever recognized here (CLAUDE.md
+    section 2: no fee on a refund). Real escrow webhook integration lands
+    in build step 4."""
     deal.escrow_refund_confirmed = True
     deal.save(update_fields=["escrow_refund_confirmed", "updated_at"])
-    return transition(deal_id=deal.id, to_state=DealState.REFUNDED, actor=actor, event_type="deal_refunded")
+    terms = deal.terms_versions.first()
+    assert terms is not None, "reaching funded already guarantees a terms version exists"
+    with db_transaction.atomic():
+        deal = transition(
+            deal_id=deal.id, to_state=DealState.REFUNDED, actor=actor, event_type="deal_refunded"
+        )
+        ledger.settle_escrow(
+            deal=deal, terms=terms, description="Escrow settled, funds returned to buyer"
+        )
+    return deal

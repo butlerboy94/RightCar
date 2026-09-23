@@ -9,6 +9,7 @@ import pytest
 from apps.deals import services
 from apps.deals.states import DealState
 from apps.deals.tests.builders import build_deal_at
+from apps.payments import ledger
 
 pytestmark = pytest.mark.django_db
 
@@ -46,6 +47,10 @@ def test_refund_from_funded():
     deal, _terms = build_deal_at("funded")
     deal = services.refund_deal(deal=deal)
     assert deal.state == DealState.REFUNDED
+    # Money left escrow, but no fee was ever earned (CLAUDE.md section 2:
+    # no fee on cancel/expire/refund).
+    assert ledger.get_balance_cents(ledger.escrow_held_account_code(deal)) == 0
+    assert ledger.fee_revenue_recognized_for_deal(deal) is False
 
 
 def test_refund_from_disputed():
@@ -54,6 +59,7 @@ def test_refund_from_disputed():
     assert deal.state == DealState.DISPUTED
     deal = services.refund_deal(deal=deal)
     assert deal.state == DealState.REFUNDED
+    assert ledger.fee_revenue_recognized_for_deal(deal) is False
 
 
 def test_funds_released_from_disputed_once_resolved():

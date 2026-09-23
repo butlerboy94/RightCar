@@ -5,14 +5,14 @@
 # set Deal.state directly (CLAUDE.md section 5.1, section 17 rule 5).
 #
 # Several fields below (vin_decoded_at, title_check_passed,
-# documents_fully_signed_at, ledger_balanced, and similar) are placeholder
-# facts that a later build step's real subsystem will set: apps.vehicles
-# for vehicle verification (build step 4), apps.documents for signing
-# (build step 5), apps.payments for the ledger (build step 3). Keeping
-# them as plain fields on Deal for now keeps the state machine itself
-# fully testable without waiting on those subsystems, guards.py is the
-# single place that will change when a placeholder is replaced with a
-# real check.
+# documents_fully_signed_at, and similar) are placeholder facts that a
+# later build step's real subsystem will set: apps.vehicles for vehicle
+# verification (build step 4), apps.documents for signing (build step 5).
+# Keeping them as plain fields on Deal for now keeps the state machine
+# itself fully testable without waiting on those subsystems, guards.py is
+# the single place that will change when a placeholder is replaced with a
+# real check. The ledger's placeholder (ledger_balanced) is already gone,
+# build step 3 replaced it with a real check against apps.payments.ledger.
 from django.conf import settings
 from django.db import models
 
@@ -61,9 +61,6 @@ class Deal(BaseModel):
     # step_up.py (a later build step) ---
     buyer_approved_release_at = models.DateTimeField(null=True, blank=True)
     escrow_release_confirmed = models.BooleanField(default=False)
-
-    # --- Ledger. Real balance check lands in build step 3 (apps.payments) ---
-    ledger_balanced = models.BooleanField(default=False)
 
     # --- Refund ---
     escrow_refund_confirmed = models.BooleanField(default=False)
