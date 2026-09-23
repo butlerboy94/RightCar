@@ -53,3 +53,38 @@ class LedgerEntry(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.account_id}: {self.amount_cents}"
+
+
+class EscrowTransactionKind(models.TextChoices):
+    FUNDING = "funding", "Funding"
+    RELEASE = "release", "Release"
+    REFUND = "refund", "Refund"
+
+
+class EscrowTransactionStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    COMPLETED = "completed", "Completed"
+
+
+class EscrowTransaction(BaseModel):
+    """One record per outbound request to the escrow adapter (create a
+    funding transaction, release, or refund), CLAUDE.md's repo map calls
+    this out separately from the ledger, this is the API-level record
+    (provider reference, status), the ledger is the accounting record.
+    Deferred out of build step 3 since it needed the adapter this build
+    step adds, see docs/BUILD_LOG.md."""
+
+    deal = models.ForeignKey(Deal, on_delete=models.PROTECT, related_name="escrow_transactions")
+    kind = models.CharField(max_length=16, choices=EscrowTransactionKind.choices)
+    status = models.CharField(
+        max_length=16, choices=EscrowTransactionStatus.choices, default=EscrowTransactionStatus.PENDING
+    )
+    # Only meaningful for a funding transaction, what the buyer needs to
+    # pay in total (price + buyer fee).
+    amount_cents = models.BigIntegerField(null=True, blank=True)
+    provider = models.CharField(max_length=32, blank=True)
+    provider_reference = models.CharField(max_length=255, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self) -> str:
+        return f"{self.kind} for {self.deal_id} ({self.status})"

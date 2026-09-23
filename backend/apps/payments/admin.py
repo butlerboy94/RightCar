@@ -4,7 +4,7 @@
 # applies just as much to money as it does to deal.state.
 from django.contrib import admin
 
-from .models import LedgerAccount, LedgerEntry, LedgerTransaction
+from .models import EscrowTransaction, LedgerAccount, LedgerEntry, LedgerTransaction
 
 
 def _all_field_names(model) -> list[str]:
@@ -45,3 +45,11 @@ class LedgerTransactionAdmin(ReadOnlyAdmin):
     search_fields = ["deal__id", "deal__vin", "description"]
     readonly_fields = _all_field_names(LedgerTransaction)
     inlines = [LedgerEntryInline]
+
+
+@admin.register(EscrowTransaction)
+class EscrowTransactionAdmin(ReadOnlyAdmin):
+    list_display = ["created_at", "deal", "kind", "status", "amount_cents", "provider_reference"]
+    list_filter = ["kind", "status"]
+    search_fields = ["deal__id", "deal__vin", "provider_reference"]
+    readonly_fields = _all_field_names(EscrowTransaction)

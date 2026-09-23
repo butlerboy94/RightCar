@@ -1,9 +1,10 @@
 # Root URL routing: Django admin, the OpenAPI schema (feeds `make types`,
-# CLAUDE.md section 5.8), and a health check. Each app adds its own
-# api/urls.py and gets included here once it has endpoints (build step 2+).
+# CLAUDE.md section 5.8), a health check, and inbound webhooks. Each app
+# adds its own api/urls.py and gets included here once it has endpoints
+# (build step 7).
 from django.contrib import admin
 from django.http import JsonResponse
-from django.urls import path
+from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 
@@ -21,4 +22,6 @@ urlpatterns = [
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
+    # /webhooks/<provider>/, CLAUDE.md section 5.4.
+    path("webhooks/", include("apps.integrations.webhooks.urls")),
 ]

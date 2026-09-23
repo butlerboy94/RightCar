@@ -498,8 +498,9 @@ rightcar/
 │       ├── core/                 # Shared building blocks used by every app
 │       │   ├── money.py          # Cents helpers and display formatting
 │       │   ├── encryption.py     # Field-level encryption helpers
-│       │   ├── idempotency.py    # IdempotencyKey model and the decorator for money endpoints
-│       │   └── models.py         # Base model with UUID primary key and timestamps
+│       │   ├── idempotency.py    # run_idempotent(), the retry-safe helper for money actions
+│       │   ├── tests/
+│       │   └── models.py         # Base model with UUID primary key and timestamps, plus IdempotencyKey (Django only auto-imports models.py to discover models, so it has to live here even though the logic that uses it lives in idempotency.py)
 │       │
 │       ├── accounts/             # Users, roles, authentication
 │       │   ├── models.py         # User, Role, PasskeyCredential, TOTPDevice

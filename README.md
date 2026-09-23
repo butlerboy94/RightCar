@@ -143,13 +143,13 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 - [x] **Done when:** tests prove every transaction balances and fees are never hardcoded (55 tests total, see `docs/BUILD_LOG.md`)
 
 ### 4. Adapters, outbox, webhooks, idempotency
-- [ ] Mock identity adapter
-- [ ] Mock title history adapter
-- [ ] Mock escrow adapter
-- [ ] Outbox sender (Celery)
-- [ ] Inbound webhook storage + idempotent processing
-- [ ] Idempotency keys on money actions
-- [ ] **Done when:** a full deal can run from `created` to `closed` using only mocks and simulated webhooks, and duplicate webhooks/requests have no effect
+- [x] Mock identity adapter
+- [x] Mock title history adapter (plus a real VIN decode adapter, NHTSA vPIC, real from day one)
+- [x] Mock escrow adapter
+- [x] Outbox sender (Celery)
+- [x] Inbound webhook storage + idempotent processing
+- [x] Idempotency keys on money actions (`run_idempotent()`, not yet wired to an API endpoint, that lands with the endpoints themselves in build step 7)
+- [x] **Done when:** a full deal can run from `created` to `closed` using only mocks and simulated webhooks, and duplicate webhooks/requests have no effect (83 tests total, see `docs/BUILD_LOG.md`)
 
 ### 5. Documents and signing
 - [ ] Bill of sale template

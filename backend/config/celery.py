@@ -14,7 +14,15 @@ app.config_from_object("django.conf:settings", namespace="CELERY")
 # Finds tasks.py in every installed app automatically.
 app.autodiscover_tasks()
 
-# Scheduled jobs for celery beat. Empty for now, build step 2 adds the
-# deal expiration sweep here (apps/deals/tasks.py), and step 4 adds the
-# outbox sender and reconciliation task.
-app.conf.beat_schedule = {}
+# Scheduled jobs for celery beat. outbox.enqueue() also triggers an
+# immediate sweep via transaction.on_commit for low latency, this
+# periodic run is the safety net that picks back up anything a crashed
+# worker left pending (CLAUDE.md section 5.3). The deal expiration sweep
+# lands here too once per-state timeouts are decided (CLAUDE.md section
+# 18), and step 3's reconciliation task once a real escrow partner exists.
+app.conf.beat_schedule = {
+    "sweep-outbox": {
+        "task": "apps.integrations.tasks.sweep_outbox",
+        "schedule": 10.0,  # seconds
+    },
+}

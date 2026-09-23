@@ -43,18 +43,29 @@ def invite_second_party(*, deal: Deal, invited_contact: str, actor=None) -> Deal
 
 def verify_party_identity(*, party: DealParty, actor=None) -> Deal:
     """Records one party's identity verification result. Moves the deal
-    to 'parties_verified' once both parties are done. Real identity
-    provider integration lands in build step 4."""
+    to 'parties_verified' once both parties are done, and kicks off
+    vehicle verification right after (CLAUDE.md section 6.3: identity and
+    vehicle checks happen back to back, no separate human trigger needed
+    for the second one). Called by apps.identity.services
+    .handle_identity_webhook once the (mock, for now) identity adapter
+    approves a party."""
     party.identity_verified_at = timezone.now()
     party.save(update_fields=["identity_verified_at", "updated_at"])
     deal = party.deal
     if not deal.parties.filter(identity_verified_at__isnull=True).exists():
-        return transition(
+        deal = transition(
             deal_id=deal.id,
             to_state=DealState.PARTIES_VERIFIED,
             actor=actor,
             event_type="identity_verified",
         )
+        # Local import: apps.vehicles.services imports back into
+        # apps.deals.services (verify_vehicle), a module-level import
+        # here would be circular.
+        from apps.vehicles.services import request_vehicle_verification
+
+        request_vehicle_verification(deal=deal)
+        return deal
     return deal
 
 
@@ -68,9 +79,9 @@ def verify_vehicle(
     actor=None,
 ) -> Deal:
     """Records the VIN decode and title check outcome and attempts the
-    move to 'vehicle_verified'. Real NHTSA vPIC / NMVTIS-provider
-    integration lands in build step 4, this just records the result
-    whoever calls it produced."""
+    move to 'vehicle_verified'. Called by apps.vehicles.services
+    .handle_outbox_verify_vehicle once the real NHTSA vPIC decode and the
+    (mock, for now) title check both return."""
     deal.vin_decoded_at = timezone.now()
     deal.title_check_passed = title_check_passed
     deal.has_lien = has_lien
@@ -109,7 +120,9 @@ def propose_terms(*, deal: Deal, price_cents: int, handoff_details: str = "") ->
 def accept_terms(*, terms: DealTerms, role: str, actor=None) -> Deal:
     """Records one party's acceptance of a specific terms version. Moves
     the deal to 'terms_agreed' once both parties accepted the SAME
-    version (a new version created after one accepts starts over)."""
+    version (a new version created after one accepts starts over), and
+    immediately asks the escrow partner to set up funding, matching
+    CLAUDE.md section 6.3: no separate human trigger for that step."""
     now = timezone.now()
     if role == DealRole.BUYER:
         terms.accepted_by_buyer_at = now
@@ -122,13 +135,20 @@ def accept_terms(*, terms: DealTerms, role: str, actor=None) -> Deal:
 
     deal = terms.deal
     if terms.accepted_by_buyer_at and terms.accepted_by_seller_at:
-        return transition(
+        deal = transition(
             deal_id=deal.id,
             to_state=DealState.TERMS_AGREED,
             actor=actor,
             event_type="terms_accepted",
             data={"terms_version": terms.version},
         )
+        # Local import: apps.payments.services imports back into
+        # apps.deals.services (fund_deal), a module-level import here
+        # would be circular.
+        from apps.payments.services import initiate_funding
+
+        initiate_funding(deal=deal, terms=terms)
+        return deal
     return deal
 
 
@@ -137,8 +157,9 @@ def fund_deal(*, deal: Deal, funded_amount_cents: int, actor=None) -> Deal:
     to 'funded', and posts the ledger entry for the money landing in
     escrow. The transition happens first: if funded_amount_cents doesn't
     match the agreed total, guard_funded rejects it before anything gets
-    posted to the ledger. Real escrow webhook integration lands in build
-    step 4."""
+    posted to the ledger. Called by apps.payments.services
+    .handle_escrow_webhook once the (mock, for now) escrow adapter
+    confirms funding."""
     deal.funded_amount_cents = funded_amount_cents
     deal.save(update_fields=["funded_amount_cents", "updated_at"])
     with db_transaction.atomic():
@@ -198,19 +219,28 @@ def confirm_handoff(*, deal: Deal, role: str, actor=None) -> Deal:
 def approve_release(*, deal: Deal, actor=None) -> Deal:
     """Buyer approves release. Step-up auth enforcement (passkey, 5
     minute window) lands with apps.accounts.step_up in a later build
-    step, this only records that approval happened. Does not transition
-    by itself, confirm_escrow_release() does, matching CLAUDE.md section
-    6.3: 'to funds_released' is triggered by the escrow webhook, which
-    always arrives after the buyer's approval in the real flow."""
+    step, this only records that approval happened, then immediately
+    asks the escrow partner to release funds. Does not transition by
+    itself, confirm_escrow_release() does that once the escrow webhook
+    arrives, matching CLAUDE.md section 6.3: 'to funds_released' is
+    triggered by the escrow webhook, which always arrives after the
+    buyer's approval in the real flow."""
     deal.buyer_approved_release_at = timezone.now()
     deal.save(update_fields=["buyer_approved_release_at", "updated_at"])
+    # Local import: apps.payments.services imports back into
+    # apps.deals.services (confirm_escrow_release), a module-level
+    # import here would be circular.
+    from apps.payments.services import request_release
+
+    request_release(deal=deal)
     return deal
 
 
 def confirm_escrow_release(*, deal: Deal, actor=None) -> Deal:
     """Records the escrow partner's release confirmation and moves the
-    deal to 'funds_released'. Real escrow webhook integration lands in
-    build step 4."""
+    deal to 'funds_released'. Called by apps.payments.services
+    .handle_escrow_webhook once the (mock, for now) escrow adapter
+    confirms release."""
     deal.escrow_release_confirmed = True
     deal.save(update_fields=["escrow_release_confirmed", "updated_at"])
     return transition(
@@ -257,8 +287,11 @@ def refund_deal(*, deal: Deal, actor=None) -> Deal:
     to 'refunded', and settles escrow back out, same entries as closing's
     settle_escrow step, just meaning the cash went back to the buyer
     instead of out to the seller. No fee is ever recognized here (CLAUDE.md
-    section 2: no fee on a refund). Real escrow webhook integration lands
-    in build step 4."""
+    section 2: no fee on a refund). Called by apps.payments.services
+    .handle_escrow_webhook once the (mock, for now) escrow adapter
+    confirms a refund, itself triggered by apps.payments.services
+    .request_refund(), which ops calls (apps.ops, build step 9), callable
+    directly for now."""
     deal.escrow_refund_confirmed = True
     deal.save(update_fields=["escrow_refund_confirmed", "updated_at"])
     terms = deal.terms_versions.first()
