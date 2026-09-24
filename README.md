@@ -160,10 +160,10 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 - [x] **Done when:** signed PDFs are generated, hashed, stored privately, and viewable through expiring links (126 tests total, plus a live smoke test through the real Celery worker, see `docs/BUILD_LOG.md`)
 
 ### 6. Maryland rules engine and checklist
-- [ ] `RuleSet`, `FeeRule`, `Requirement`, `ChecklistStep`, `BuyerChecklist` models
-- [ ] `fixtures/maryland_v1.json` with sources and effective dates
-- [ ] Interview flow (`interview.py`)
-- [ ] **Done when:** a buyer's answers produce the right steps, and every rule has a source
+- [x] `RuleSet`, `FeeRule`, `Requirement`, `ChecklistStep`, `BuyerChecklist` models (a missing source is refused by the database itself)
+- [x] `fixtures/maryland_v1.json` with sources and effective dates (18 rules, each with an official source, a quote, and a date checked, see [`docs/maryland/sources.md`](./docs/maryland/sources.md))
+- [x] Interview flow (`interview.py`)
+- [x] **Done when:** a buyer's answers produce the right steps, and every rule has a source (187 tests total, plus a live run against a real closed deal, see `docs/BUILD_LOG.md`)
 
 ### 7. Frontend flows
 - [ ] Auth with passkeys (+ TOTP fallback)
@@ -209,15 +209,19 @@ These require the owner's action, not code. Checked off here as they're resolved
 - [ ] Print each party's verified legal name on documents (needs the identity provider's name stored)
 
 **Maryland facts to verify against official sources**
-- [ ] Vehicle titling (excise) tax rate and calculation for private sales
-- [ ] Title fee and registration fees by vehicle class
-- [ ] Maryland State Inspection requirements for a used car bought privately
-- [ ] Emissions (VEIP) requirements by county
-- [ ] What happens to plates in a private sale
-- [ ] What a seller should do on sale day to limit liability
-- [ ] Required contents of a Maryland bill of sale and which MVA forms apply
-- [ ] Odometer disclosure requirements and exemptions for older vehicles
-- [ ] How a buyer can legally drive the car home after a private sale
+
+Checked items were sourced from official MVA, Maryland General Assembly, or eCFR pages on 2026-09-24 (see [`docs/maryland/sources.md`](./docs/maryland/sources.md)). Each rule is still marked `sourced`, not `reviewed`, until a person checks it in admin.
+
+- [x] Vehicle titling (excise) tax rate and calculation for private sales
+- [x] Title fee and registration fees by vehicle class (registration term still `TODO(verify)`)
+- [x] Maryland State Inspection requirements for a used car bought privately
+- [x] Emissions (VEIP) requirements by county
+- [x] What happens to plates in a private sale
+- [ ] What a seller should do on sale day to limit liability (partly: remove and return plates)
+- [x] Required contents of a Maryland bill of sale and which MVA forms apply
+- [x] Odometer disclosure requirements and exemptions for older vehicles (federal; whether Maryland adds its own form is still open)
+- [x] How a buyer can legally drive the car home after a private sale
+- [ ] Review every `sourced` Maryland rule against its source in admin and mark it `reviewed`
 
 ---
 

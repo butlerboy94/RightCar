@@ -64,6 +64,14 @@ def to_handoff_confirmed(deal: Deal) -> Deal:
     return services.confirm_handoff(deal=deal, role=DealRole.SELLER)
 
 
+def to_closed(deal: Deal) -> Deal:
+    """Release confirmed directly (no outbox drain, same as to_funded),
+    then close."""
+    services.approve_release(deal=deal)
+    deal = services.confirm_escrow_release(deal=deal)
+    return services.close_deal(deal=deal)
+
+
 def build_deal_at(state: str) -> tuple[Deal, DealTerms | None]:
     """Drives a fresh deal to one of the checkpoint states below (not the
     side states, those are what the edge-coverage tests exercise from
@@ -93,5 +101,8 @@ def build_deal_at(state: str) -> tuple[Deal, DealTerms | None]:
         return deal, terms
     deal = to_handoff_confirmed(deal)
     if state == "handoff_confirmed":
+        return deal, terms
+    deal = to_closed(deal)
+    if state == "closed":
         return deal, terms
     raise ValueError(f"No builder for checkpoint state {state!r}")

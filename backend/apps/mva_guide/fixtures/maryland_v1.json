@@ -1,0 +1,555 @@
+[
+  {
+    "model": "mva_guide.ruleset",
+    "pk": "30591a86-343b-518e-b171-11d929f4f0ea",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "maryland_v1",
+      "state": "MD",
+      "name": "Maryland private party titling and registration, v1",
+      "description": "Rules for titling and registering a used car bought from a private seller in Maryland. Every rule cites its official source. See docs/maryland/sources.md.",
+      "is_active": true
+    }
+  },
+  {
+    "model": "mva_guide.feerule",
+    "pk": "1bfb877f-bc71-500c-9c9e-4d387321555f",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "title_fee",
+      "name": "Title fee",
+      "kind": "flat",
+      "amount_cents": 20000,
+      "explanation": "The MVA's fee for issuing a new Maryland Certificate of Title in your name.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2025-07-01",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/your-mva-guide/businesses/bulletins-businesses/new-vehicle-registration-fees-and-term",
+      "source_title": "MVA business bulletin: New Vehicle Registration Fees and Term (HB 352, Chapter 604 of 2025)",
+      "source_quote": "Title Fees (Certificate of Title): New fees established July 1, 2025: Most vehicles: $200. Also listed on the MVA fee schedule as \"New/Used title certificate: $200\".",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": ""
+    }
+  },
+  {
+    "model": "mva_guide.feerule",
+    "pk": "1320ad4e-f43f-51b0-a0fd-71696ce7900b",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "excise_tax",
+      "name": "Maryland excise (titling) tax",
+      "kind": "percent_of_price",
+      "rate_basis_points": 650,
+      "minimum_basis_cents": 64000,
+      "explanation": "Maryland charges a one-time 6.5% excise tax when a car is titled. For a private sale it's based on the price you paid (at least $640). If the price is well below the car's book value, the MVA may use the book value instead, so the amount you pay can be higher than this estimate.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2025-07-01",
+      "effective_to": null,
+      "effective_date_basis": "sale_date",
+      "source_url": "https://mva.maryland.gov/title-registration/fees-payment-options/excise-tax",
+      "source_title": "MVA: Excise Tax",
+      "source_quote": "The 6.5% excise tax is based on the greater of the total purchase price verified by a notarized Bill of Sale (VR-181) signed by both the buyer(s) and the seller(s) in which the actual price paid for the vehicle is stated or $640. [...] On vehicles seven years old and older, the tax is based on the greater of the purchase price or the minimum book value of $640. Effective date and contract-date rule, from the MVA bulletin on HB 352 (Chapter 604 of 2025): \"The acquisition or contract date will be used to calculate the excise tax\", rate 6.5% (up from 6.0%) effective July 1, 2025.",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "Judged by the sale (contract) date, per the MVA bulletin. The prior 6.0% rate is not loaded, so sales before 2025-07-01 raise a RuleError instead of guessing. TODO(verify): rounding (cent or dollar). TODO(verify): after the notarized bill of sale requirement is repealed on 2026-10-01 (Chapter 118 of 2026), how the MVA decides between purchase price and book value for newer cars."
+    }
+  },
+  {
+    "model": "mva_guide.feerule",
+    "pk": "2c1281f5-3039-51c2-afd2-7378861d6c29",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "registration_class_a_3500_or_less",
+      "name": "Registration (passenger car, 3,500 lbs or less)",
+      "kind": "flat",
+      "amount_cents": 12050,
+      "explanation": "The MVA's registration fee for a passenger car with a shipping weight of 3,500 lbs or less.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2025-09-01",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/title-registration/fees-payment-options",
+      "source_title": "MVA: Fees and Payment Options",
+      "source_quote": "Fees effective as of September 1, 2025. Class A, Passenger Cars (shipping weight 3,500 lbs or less): $120.50",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "TODO(verify): the fee schedule prints one amount per weight class without naming the registration term, and says registrations may also be renewed for two or three years. Confirm which term this amount covers for a new registration."
+    }
+  },
+  {
+    "model": "mva_guide.feerule",
+    "pk": "2d9aadfd-54ef-581a-8294-488bfe9d68dc",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "registration_class_a_3501_to_3700",
+      "name": "Registration (passenger car, 3,501 to 3,700 lbs)",
+      "kind": "flat",
+      "amount_cents": 12550,
+      "explanation": "The MVA's registration fee for a passenger car with a shipping weight of 3,501 to 3,700 lbs.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2025-09-01",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/title-registration/fees-payment-options",
+      "source_title": "MVA: Fees and Payment Options",
+      "source_quote": "Fees effective as of September 1, 2025. Class A, Passenger Cars (shipping weight 3,500 lbs - 3,700 lbs): $125.50",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "TODO(verify): same term question as registration_class_a_3500_or_less, and whether exactly 3,500 lbs falls in this class or the lower one (the schedule lists both ranges touching 3,500)."
+    }
+  },
+  {
+    "model": "mva_guide.feerule",
+    "pk": "af8db397-a878-532a-886b-100d8cc65941",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "registration_class_a_over_3700",
+      "name": "Registration (passenger car, over 3,700 lbs)",
+      "kind": "flat",
+      "amount_cents": 19150,
+      "explanation": "The MVA's registration fee for a passenger car with a shipping weight over 3,700 lbs.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2025-09-01",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/title-registration/fees-payment-options",
+      "source_title": "MVA: Fees and Payment Options",
+      "source_quote": "Fees effective as of September 1, 2025. Class A, Passenger Cars (shipping weight over 3,700 lbs): $191.50",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "TODO(verify): same term question as registration_class_a_3500_or_less."
+    }
+  },
+  {
+    "model": "mva_guide.feerule",
+    "pk": "02ceb9b6-d7d6-5a4e-8e0b-c55851c0034b",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "tag_transfer",
+      "name": "Plate transfer",
+      "kind": "flat",
+      "amount_cents": 1500,
+      "explanation": "The fee to move your existing Maryland plates to this car. You may also owe the difference if this car's registration costs more than your old car's.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2025-09-01",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/title-registration/fees-payment-options",
+      "source_title": "MVA: Fees and Payment Options",
+      "source_quote": "Fees effective as of September 1, 2025. Registration/tag transfer: $15",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "TODO(verify): how the MVA charges the registration fee difference on a plate transfer. The estimate includes only the $15 transfer fee."
+    }
+  },
+  {
+    "model": "mva_guide.feerule",
+    "pk": "67fd4492-9504-509b-aa41-01de4452dd70",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "temporary_registration",
+      "name": "Temporary registration (30 days)",
+      "kind": "flat",
+      "amount_cents": 5000,
+      "explanation": "Optional. A 30-day temporary registration lets you drive the car legally, for example to the inspection station, before it's fully registered.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2025-09-01",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/title-registration/fees-payment-options",
+      "source_title": "MVA: Fees and Payment Options",
+      "source_quote": "Fees effective as of September 1, 2025. Temporary registration: $50",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": ""
+    }
+  },
+  {
+    "model": "mva_guide.requirement",
+    "pk": "942e2ff3-c0a2-584c-8a82-dd7070285342",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "get_md_insurance",
+      "name": "Get Maryland auto insurance for this car",
+      "form_number": "",
+      "form_url": "",
+      "fee_codes": [],
+      "optional": false,
+      "order": 10,
+      "step_title": "Get Maryland auto insurance for this car",
+      "conditions": {
+        "answer": "has_md_insurance",
+        "equals": "no"
+      },
+      "explanation": "You need Maryland auto insurance on the car before you can register it. Call your insurer with the VIN, they can usually add it the same day.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2026-09-24",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/title-registration/buying-selling-or-gifting-vehicle/buying-vehicle",
+      "source_title": "MVA: Buying a Vehicle",
+      "source_quote": "You must have Maryland auto insurance before registering the vehicle",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "effective_from is the date this was confirmed in effect, the requirement itself is older."
+    }
+  },
+  {
+    "model": "mva_guide.requirement",
+    "pk": "0c687852-bb60-53c7-8f7b-cffec1d1cc50",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "seller_keeps_plates",
+      "name": "Plan how to get the car home: the seller keeps their plates",
+      "form_number": "",
+      "form_url": "",
+      "fee_codes": [],
+      "optional": false,
+      "order": 15,
+      "step_title": "Plan how to get the car home: the seller keeps their plates",
+      "conditions": {},
+      "explanation": "In Maryland, plates stay with the seller, who removes them before handing over the car. You can't drive on the seller's plates. If the car isn't registered in your name yet, see the temporary registration step, or move your own plates to it when you register.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2026-09-24",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/title-registration/buying-selling-or-gifting-vehicle/selling-vehicle",
+      "source_title": "MVA: Selling a Vehicle",
+      "source_quote": "Remove the plates before the buyer takes possession. [...] Return your license plates to the MVA.",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "effective_from is the date this was confirmed in effect, the rule itself is older."
+    }
+  },
+  {
+    "model": "mva_guide.requirement",
+    "pk": "776fc602-c9f9-59b4-ae7a-9d3cdf390a17",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "safety_inspection",
+      "name": "Get a Maryland Safety Inspection",
+      "form_number": "",
+      "form_url": "",
+      "fee_codes": [],
+      "optional": false,
+      "order": 20,
+      "step_title": "Get a Maryland Safety Inspection",
+      "conditions": {
+        "answer": "already_inspected",
+        "in": [
+          "no",
+          "not_sure"
+        ]
+      },
+      "explanation": "The car must pass a Maryland Safety Inspection before it can be titled in your name. Go to a station licensed by the Maryland State Police. The certificate is good for 90 days. If the car needs repairs, you have 30 days (and up to 1,000 miles) to go back for a reinspection.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2026-09-24",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/title-registration/vehicle-emissions-safety-inspections/safety-inspections",
+      "source_title": "MVA: Maryland Safety Inspections",
+      "source_quote": "Maryland law requires that vehicles pass a Maryland Safety Inspection and receive a certification before a motor vehicle can be sold, titled, or transferred in the State. [...] The certificate is valid for 90 days from the date issued. [...] You must go to a station licensed by the Maryland State Police.",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "effective_from is the date this was confirmed in effect, the requirement itself is older."
+    }
+  },
+  {
+    "model": "mva_guide.requirement",
+    "pk": "92d94be7-eeea-59f3-b071-c52c9c1b205f",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "temporary_registration",
+      "name": "Get a 30-day temporary registration to drive to inspection",
+      "form_number": "",
+      "form_url": "",
+      "fee_codes": [
+        "temporary_registration"
+      ],
+      "optional": true,
+      "order": 25,
+      "step_title": "Get a 30-day temporary registration to drive to inspection",
+      "conditions": {
+        "answer": "already_inspected",
+        "in": [
+          "no",
+          "not_sure"
+        ]
+      },
+      "explanation": "If the car can't be registered yet because it hasn't passed inspection, you may qualify for a 30-day temporary registration so you can drive it legally in the meantime.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2026-09-24",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/title-registration/vehicle-emissions-safety-inspections/safety-inspections",
+      "source_title": "MVA: Maryland Safety Inspections",
+      "source_quote": "If you cannot register the vehicle because it has not yet passed a safety inspection, you may qualify for a 30-day temporary registration.",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "effective_from is the date this was confirmed in effect, the option itself is older."
+    }
+  },
+  {
+    "model": "mva_guide.requirement",
+    "pk": "c7f403db-1b36-574b-b001-670853a24e90",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "notarized_bill_of_sale",
+      "name": "If you paid well under book value: get the MVA's notarized Bill of Sale (VR-181)",
+      "form_number": "VR-181",
+      "form_url": "",
+      "fee_codes": [],
+      "optional": true,
+      "order": 30,
+      "step_title": "If you paid well under book value: get the MVA's notarized Bill of Sale (VR-181)",
+      "conditions": {
+        "not": {
+          "vehicle_age_at_least": 7
+        }
+      },
+      "explanation": "For a car less than seven years old, if the price you paid is more than $500 below its book value, the MVA taxes the book value unless you bring its own Bill of Sale form (VR-181), signed by you and the seller and notarized, explaining the price. RightCar's e-signed bill of sale is not this form. Maryland repealed this requirement starting October 1, 2026, so it only matters if you title the car before then.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2026-09-24",
+      "effective_to": "2026-09-30",
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mgaleg.maryland.gov/2026RS/fnotes/bil_0001/hb0251.pdf",
+      "source_title": "Maryland General Assembly: HB 251 (2026) Fiscal and Policy Note, enacted as Chapter 118, effective October 1, 2026",
+      "source_quote": "Current Law: [...] for any other used vehicle sold by a person other than a licensed dealer, generally the total purchase price; however, if the total purchase price is more than $500 below the retail value of the vehicle (as shown in a national publication of used car values adopted for use by MDOT) and is not verified to the satisfaction of MVA through a notarized bill of sale, the valuation shown in the national publication of used car values. [...] This departmental bill repeals the requirement that a notarized bill of sale be submitted to the Motor Vehicle Administration (MVA). Enacted as Chapter 118, approved April 14, 2026, effective October 1, 2026.",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "Repealed by Chapter 118 of 2026 (HB 251), effective 2026-10-01, so effective_to is 2026-09-30. Judged by titling date: the repeal removes the requirement to submit the form. effective_from is the date this was confirmed in effect, the requirement itself is older."
+    }
+  },
+  {
+    "model": "mva_guide.requirement",
+    "pk": "ab0c7240-c53f-543c-9dcc-e28c03adda4a",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "gather_title_documents",
+      "name": "Gather your titling documents",
+      "form_number": "VR-005",
+      "form_url": "",
+      "fee_codes": [],
+      "optional": false,
+      "order": 40,
+      "step_title": "Gather your titling documents",
+      "conditions": {},
+      "explanation": "Bring: a completed Certificate of Title Application (form VR-005), the original title signed over to you by the seller, proof of the purchase price and your signed RightCar bill of sale, the Maryland Safety Inspection Certificate, and valid ID. The MVA also lists an odometer disclosure (if applicable) and a lien release (not needed here, RightCar only handles cars without a lien).",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2026-09-24",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/title-registration/title-vehicle/private-party-purchase",
+      "source_title": "MVA: Titling a Vehicle Bought from a Private Party",
+      "source_quote": "The completed Certificate of Title - Application (VR-005); The properly assigned original title; Proof of purchase price, and a bill of sale if applicable; Odometer disclosure agreement, if applicable; Maryland Dealer Reassignment Form, if applicable; Maryland Safety Inspection Certificate; Valid identification; Lien release, if a lien was listed on the title; Payment for all required taxes and fees",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "effective_from is the date this was confirmed in effect, the list itself is older."
+    }
+  },
+  {
+    "model": "mva_guide.requirement",
+    "pk": "a9fa853d-04c4-578e-a458-22621e2e4bca",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "odometer_disclosure",
+      "name": "Bring the odometer disclosure",
+      "form_number": "",
+      "form_url": "",
+      "fee_codes": [],
+      "optional": false,
+      "order": 45,
+      "step_title": "Bring the odometer disclosure",
+      "conditions": {
+        "not": {
+          "model_year_at_most": 2010
+        }
+      },
+      "explanation": "Federal law requires an odometer disclosure when a car of this model year changes hands. The seller's odometer reading on the title and your signed RightCar odometer disclosure statement cover it, bring both.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2021-01-01",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://www.ecfr.gov/current/title-49/subtitle-B/chapter-V/part-580/section-580.17",
+      "source_title": "49 CFR 580.17, Odometer Disclosure Requirements: Exemptions",
+      "source_quote": "(a) A transferor or a lessee of any of the following motor vehicles need not disclose the vehicle's odometer mileage: [...] (3)(i) A vehicle manufactured in or before the 2010 model year that is transferred at least 10 years after January 1 of the calendar year corresponding to its designated model year; [...] (4)(i) A vehicle manufactured in or after the 2011 model year that is transferred at least 20 years after January 1 of the calendar year corresponding to its designated model year",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "Model year 2011 and newer: disclosure required until 20 years after January 1 of the model year (the first ones age out in 2031, so the condition needs updating before then). Model year 2010 and older: exempt, their 10 years have passed. Also exempt regardless of age: GVWR over 16,000 lbs (not modeled, v1 is passenger cars). effective_from is when the 20-year rule took effect. TODO(verify): whether Maryland requires any additional odometer form beyond the title and the federal disclosure (CLAUDE.md section 18)."
+    }
+  },
+  {
+    "model": "mva_guide.requirement",
+    "pk": "c8802ed9-1a73-5757-8de1-bca978d47de4",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "active_duty_excise_exemption",
+      "name": "Bring proof of active-duty status for the excise tax exemption",
+      "form_number": "",
+      "form_url": "",
+      "fee_codes": [],
+      "optional": false,
+      "order": 50,
+      "step_title": "Bring proof of active-duty status for the excise tax exemption",
+      "conditions": {
+        "answer": "active_duty_military",
+        "equals": "yes"
+      },
+      "explanation": "Active-duty service members titling the car in their own name don't pay Maryland's excise tax. Bring a DD-214 or official orders in your name.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2026-09-24",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/title-registration/fees-payment-options/excise-tax",
+      "source_title": "MVA: Excise Tax",
+      "source_quote": "Active service members with vehicles titled in their names are exempt. Proof of active-duty status (DD-214 or official orders in the owner's name) is required.",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "effective_from is the date this was confirmed in effect, the exemption itself is older."
+    }
+  },
+  {
+    "model": "mva_guide.requirement",
+    "pk": "07807913-895e-5db4-b4a7-b01725ca2332",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "title_and_register",
+      "name": "Title and register the car with the MVA",
+      "form_number": "",
+      "form_url": "",
+      "fee_codes": [
+        "title_fee",
+        "excise_tax",
+        "registration_class_a_3500_or_less",
+        "registration_class_a_3501_to_3700",
+        "registration_class_a_over_3700"
+      ],
+      "optional": false,
+      "order": 60,
+      "step_title": "Title and register the car with the MVA",
+      "conditions": {},
+      "explanation": "Submit your documents at an MVA branch or by mail. You can usually title and register the car at the same time. You pay the title fee, the excise tax, and the registration fee (or the plate transfer fee, if you're moving your own plates).",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2026-09-24",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/title-registration/title-vehicle/private-party-purchase",
+      "source_title": "MVA: Titling a Vehicle Bought from a Private Party",
+      "source_quote": "You can title and register your vehicle at the same time. [...] You may apply either in-person at an MVA branch office or by mail. [...] Payment for all required taxes and fees",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "effective_from is the date this was confirmed in effect, the process itself is older."
+    }
+  },
+  {
+    "model": "mva_guide.requirement",
+    "pk": "3bf4ddd8-c9dc-5024-a396-8029969c8350",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "transfer_plates",
+      "name": "Ask to move your plates to this car when you register",
+      "form_number": "",
+      "form_url": "",
+      "fee_codes": [
+        "tag_transfer"
+      ],
+      "optional": false,
+      "order": 65,
+      "step_title": "Ask to move your plates to this car when you register",
+      "conditions": {
+        "answer": "plates",
+        "equals": "transfer"
+      },
+      "explanation": "You can move your plates to this car if it's titled in the same name the plates were issued to and the plate type stays the same. Ask for the transfer at the same time you register.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2026-09-24",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/about-mva/pages/info/27300/27300-56t.aspx",
+      "source_title": "MVA: Registration, Transfer of License Plates",
+      "source_quote": "Your new vehicle is titled in the same name as the one that originally had the plates [...] The new vehicle is Class A, Class M, or Class E, and the plate type remains the same. [...] Request the plate transfer when you register your new vehicle.",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "effective_from is the date this was confirmed in effect, the rule itself is older."
+    }
+  },
+  {
+    "model": "mva_guide.requirement",
+    "pk": "6819f043-65ef-5ee1-b44f-3e0cc5130d9f",
+    "fields": {
+      "created_at": "2026-09-24T12:00:00Z",
+      "updated_at": "2026-09-24T12:00:00Z",
+      "code": "emissions_veip",
+      "name": "Watch for your emissions test (VEIP) notice",
+      "form_number": "",
+      "form_url": "",
+      "fee_codes": [],
+      "optional": false,
+      "order": 70,
+      "step_title": "Watch for your emissions test (VEIP) notice",
+      "conditions": {
+        "all": [
+          {
+            "answer": "county",
+            "in": [
+              "anne_arundel",
+              "baltimore_city",
+              "baltimore_county",
+              "calvert",
+              "carroll",
+              "cecil",
+              "charles",
+              "frederick",
+              "harford",
+              "howard",
+              "montgomery",
+              "prince_georges",
+              "queen_annes",
+              "washington"
+            ]
+          },
+          {
+            "answer": "fuel_type",
+            "equals": "gas_or_hybrid"
+          },
+          {
+            "not": {
+              "model_year_at_most": 1995
+            }
+          }
+        ]
+      },
+      "explanation": "Cars registered where you live need Maryland emissions testing (VEIP). As a new owner you'll get a test notice about four months after you register. If the seller has a current VEIP certificate, you can send VEIP a copy to update your record.",
+      "ruleset": "30591a86-343b-518e-b171-11d929f4f0ea",
+      "effective_from": "2026-09-24",
+      "effective_to": null,
+      "effective_date_basis": "titling_date",
+      "source_url": "https://mva.maryland.gov/title-registration/vehicle-emissions-safety-inspections/vehicle-emissions-inspection",
+      "source_title": "MVA: Vehicle Emissions Inspection (VEIP)",
+      "source_quote": "Vehicles registered in the following counties are required to get VEIP inspections: Anne Arundel, Baltimore City, Baltimore, Calvert, Carroll, Cecil, Charles, Frederick, Harford, Howard, Montgomery, Prince George's, Queen Anne's, and Washington. [...] Exempt: 1995 or older under 8500 Gross Vehicle Weight; Vehicles powered solely by diesel or electric [...] anyone who purchases a used vehicle will receive a VEIP test notice four months after the date of the vehicle's registration.",
+      "source_checked_on": "2026-09-24",
+      "verification_status": "sourced",
+      "notes": "effective_from is the date this was confirmed in effect, the program itself is older. The copy-of-certificate option comes from an MVA search result summary, not a quoted page. TODO(verify) that sentence."
+    }
+  }
+]

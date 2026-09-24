@@ -427,20 +427,24 @@ The assistant (`apps/assistant/`) helps users understand the process, their docu
 
 `apps/mva_guide/` holds everything state-specific. It is intentionally isolated so rules can change without touching deal logic.
 
-- **RuleSet:** a versioned set of rules for a state with an effective date
-- **FeeRule:** a fee or tax with its formula, amount, effective date, and **source URL**
-- **Requirement:** a form, inspection, or step, with conditions (for example, emissions testing depends on county)
-- **ChecklistStep:** a user-facing step generated for a specific buyer
-- **BuyerChecklist:** the buyer's personal checklist after the deal closes, with progress tracking
+- **RuleSet:** a named set of rules for a state (`maryland_v1`). Only one is active per state.
+- **FeeRule:** a fee or tax. It is either a flat amount in cents, or a percentage in basis points (650 = 6.5%) with an optional minimum basis. Every fee carries a source URL, a source quote, and an effective date.
+- **Requirement:** a form, inspection, or step, with `conditions` saying who it applies to (for example, emissions testing depends on county and fuel type).
+- **ChecklistStep:** a user-facing step generated for a specific buyer. It snapshots its text and fees, so later rule edits never change a checklist someone is following.
+- **BuyerChecklist:** the buyer's personal checklist after the deal closes, with their answers, the deal facts used, the fee estimate, and progress tracking.
 
-**The interview flow** (`interview.py`) asks the buyer a few questions (for example: transferring plates or getting new ones, which county they live in, whether they already have Maryland insurance) and generates the exact steps, forms, estimated fees, and order.
+**Every rule is sourced and effective-dated.** `FeeRule` and `Requirement` share `source_url`, `source_title`, `source_quote` (the verbatim supporting text), `source_checked_on`, `verification_status` (`sourced` until a person reviews it, then `reviewed`), `effective_from`, `effective_to` (inclusive, null means still in effect), and `effective_date_basis`. The basis says which date a rule is judged by: the excise tax uses the sale (contract) date, per the MVA, and everything else uses the date the buyer titles the car. When the law changes, give the old row an `effective_to` and add a new row. Never overwrite the old one. Maryland's notarized bill of sale requirement, repealed October 1, 2026, is modeled exactly this way.
+
+**The engine** (`engine.py`) picks the rules in effect for a buyer, evaluates each requirement's `conditions`, and estimates fees in integer cents, rounded half up. Conditions are a small JSON rule language documented at the top of `engine.py`: `all`, `any`, and `not`, answer checks, and model-year or vehicle-age checks. It never runs code (`eval`). An unknown key is an error, and `Requirement.clean()` validates conditions on every admin save. When a fact is unknown (for example, the VIN never decoded a model year), a comparison on it is false, and conditions are written so that the unknown case shows the step rather than hides it. If a rule the engine needs has no row in effect, it raises `RuleError` rather than guessing.
+
+**The interview flow** (`interview.py`) asks seven questions, one at a time: county, Maryland insurance, recent safety inspection, new or transferred plates, shipping weight, fuel type, and active-duty status. It then generates the exact steps, forms, estimated fees (each traced to its rule and source), and order. Only the buyer can generate or update it, and only after the deal is `closed`. Changing an answer rebuilds the steps and keeps the progress on steps that still apply.
 
 **Rules for this app:**
 
-- Every fee and requirement must have a source URL and an effective date. No source, no rule.
-- Rules are loaded from `fixtures/maryland_v1.json` and edited in Django Admin.
+- Every fee and requirement must have a source URL and an effective date. No source, no rule. The database enforces this with check constraints, and tests check the shipped fixture.
+- Rules are loaded from `fixtures/maryland_v1.json` (`make seed`, safe to re-run: the fixture uses fixed UUIDs) and edited in Django Admin.
 - Nothing in this app is legal advice. The UI says so.
-- All Maryland facts are unverified until checked against official MVA or Maryland Code sources (see section 18).
+- Every Maryland rule was checked against an official source on 2026-09-24 and is marked `sourced`. Each stays unverified until a person reviews it against its source and marks it `reviewed`. See `docs/maryland/sources.md` and section 18.
 
 ---
 
@@ -560,11 +564,13 @@ rightcar/
 │       │   └── tests/            # helpers.py, test_signing.py, test_storage_and_links.py, test_admin.py
 │       │
 │       ├── mva_guide/            # Maryland rules engine and buyer checklist
-│       │   ├── models.py         # RuleSet, FeeRule, Requirement, ChecklistStep, BuyerChecklist
-│       │   ├── engine.py         # Evaluate rules for a buyer's answers
-│       │   ├── interview.py      # TurboTax-style questions and step generation
-│       │   └── fixtures/
-│       │       └── maryland_v1.json  # Rules with sources and effective dates
+│       │   ├── models.py         # RuleSet, FeeRule, Requirement (sourced, effective-dated), ChecklistStep, BuyerChecklist
+│       │   ├── engine.py         # Rules in effect, the conditions language, fee estimates in cents
+│       │   ├── interview.py      # TurboTax-style questions, generate_checklist(), step progress
+│       │   ├── admin.py          # Where rules are maintained, checklists read-only
+│       │   ├── fixtures/
+│       │   │   └── maryland_v1.json  # Rules with sources, quotes, and effective dates (fixed UUIDs, safe to reload)
+│       │   └── tests/            # conftest.py, test_rules_data.py, test_engine.py, test_interview.py, test_admin.py
 │       │
 │       ├── integrations/         # Outbox and inbound webhooks
 │       │   ├── models.py         # OutboxMessage, InboundWebhook
@@ -655,7 +661,8 @@ rightcar/
 | Change the signing rules or consent text | `backend/apps/documents/services.py` (`sign_document()`, `CONSENT_TEXT`) |
 | Change how documents are stored or how view links work | `backend/apps/documents/storage.py` and `views.py` (read D14 first) |
 | Encrypt a new sensitive field | `EncryptedTextField` / `EncryptedJSONField` from `backend/apps/core/encryption.py` |
-| Update a Maryland fee or rule | Django Admin for `mva_guide`, and `fixtures/maryland_v1.json`, with a source URL |
+| Update a Maryland fee or rule | Django Admin for `mva_guide`, and `fixtures/maryland_v1.json`, with a source URL and quote. For a law change, end the old row (`effective_to`) and add a new one, see section 10. Record the source in `docs/maryland/sources.md` |
+| Add a new kind of checklist condition | `backend/apps/mva_guide/engine.py` (`validate_condition` and `_evaluate`) plus tests |
 | Change the buyer checklist questions | `backend/apps/mva_guide/interview.py` |
 | Change what the AI knows about a deal | `backend/apps/assistant/context.py` |
 | Change how the AI behaves | `backend/apps/assistant/prompts/` and `guardrails.py` |
@@ -790,16 +797,27 @@ Checkboxes for these items are tracked in `README.md` (so there is one place pro
 
 ### Maryland facts to verify with official sources (MVA, Maryland Code)
 
-- Current vehicle titling (excise) tax rate and how it is calculated for private sales
-- Title fee and registration fees by vehicle class
-- Maryland State Inspection requirements for a used car bought in a private sale
-- Emissions (VEIP) requirements by county
-- Plates: do they stay with the seller, and what the seller must do with them
-- What a seller should do on the day of the sale to protect themselves from liability
-- Required contents of a Maryland bill of sale, and which MVA forms apply
-- Odometer disclosure requirements and exemptions for older vehicles
-- How the buyer can legally drive the car home after a private sale
-- Ask a dealership title clerk how private party Maryland titles commonly go wrong
+Checked against official sources on 2026-09-24 in build step 6. Details and links are in `docs/maryland/sources.md`, and each rule is in `fixtures/maryland_v1.json` with its source quote. "Sourced" means an official page says so. A person still has to review each rule and mark it `reviewed` in admin.
+
+- **Sourced:** excise tax. 6.5% of the price with a $640 minimum basis, effective July 1, 2025, based on the contract date. A notarized VR-181 is needed until October 1, 2026 when a car under seven years old sells for more than $500 below book value.
+- **Sourced:** title fee ($200) and passenger car registration by shipping weight ($120.50 / $125.50 / $191.50).
+- **Sourced:** a Maryland State Inspection is required before titling, and the certificate is valid 90 days.
+- **Sourced:** emissions testing (VEIP) covers 14 jurisdictions, with exemptions, and a new owner gets a notice about four months after registration.
+- **Sourced:** plates stay with the seller, who removes and returns them.
+- **Partly sourced:** what a seller should do on sale day. The MVA says to remove and return the plates. Other liability protections are still open.
+- **Sourced:** recommended bill of sale contents (the RightCar template has them all), and that the MVA's own VR-181 form only matters for the notarized case above.
+- **Sourced:** odometer disclosure. Federal 49 CFR 580.17 exempts model year 2010 and older, and requires disclosure for 20 years on 2011 and newer. Still open: whether Maryland adds its own form.
+- **Sourced:** driving the car home. There's a 30-day temporary registration, and the seller's plates can't be used.
+- Ask a dealership title clerk how private party Maryland titles commonly go wrong (owner action)
+
+Open details from the sourcing, each a `TODO(verify)` in the rule's `notes`:
+
+- **Registration term.** The MVA fee schedule prints one amount per weight class without naming the term. Which term does that amount cover for a new registration? Also, does exactly 3,500 lbs fall in the lower class or the middle one?
+- **Excise tax rounding.** Does the MVA round to the cent or to the dollar?
+- **Seven years old.** How the MVA counts "seven years old or older". The engine uses sale year minus model year.
+- **Excise basis after the repeal.** After the notarized bill of sale repeal (October 1, 2026), how does the MVA decide between price and book value for newer cars?
+- **Plate transfer fee.** How the registration fee difference on a plate transfer is charged. The estimate includes only the $15 fee.
+- **Odometer rule expiry.** Before 2031, the odometer condition needs updating, because model year 2011 cars start aging out of the 20-year rule then.
 
 ---
 
