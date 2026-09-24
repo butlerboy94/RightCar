@@ -17,9 +17,9 @@ superuser:
 	docker compose exec backend python manage.py createsuperuser
 
 seed:
-	# The Maryland rules fixture doesn't exist until build step 6
-	# (CLAUDE.md section 16). This target is wired up now so nothing
-	# else needs to change when that fixture lands.
+	# Loads (or refreshes, it's safe to re-run) the Maryland rules from
+	# backend/apps/mva_guide/fixtures/maryland_v1.json. No demo deal data
+	# yet, that arrives with the frontend flows (build step 7).
 	docker compose exec backend python manage.py loaddata maryland_v1
 
 test:
@@ -29,12 +29,12 @@ test:
 	docker compose exec -e DJANGO_SETTINGS_MODULE=config.settings.test backend pytest
 	# No frontend test framework is chosen yet (build step 7). Lint and
 	# the type checker are the closest thing to a frontend test today.
-	cd frontend && pnpm lint && pnpm exec tsc --noEmit
+	cd frontend && pnpm lint && pnpm typecheck
 
 lint:
 	docker compose exec backend ruff check .
 	docker compose exec backend mypy .
-	cd frontend && pnpm lint && pnpm exec tsc --noEmit
+	cd frontend && pnpm lint && pnpm typecheck
 
 types:
 	# Reads the live schema straight from the running backend, no

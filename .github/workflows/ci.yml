@@ -68,5 +68,8 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
-      - run: pnpm exec tsc --noEmit
+      # Not bare `tsc --noEmit`: Next.js generates global route types
+      # (LayoutProps, PageProps) with `next typegen`, which a fresh CI
+      # checkout doesn't have yet. See docs/BUILD_LOG.md.
+      - run: pnpm typecheck
       - run: pnpm build
