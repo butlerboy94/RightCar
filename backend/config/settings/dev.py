@@ -7,8 +7,12 @@ from .base import *  # noqa: F403
 DEBUG = True
 ALLOWED_HOSTS = ["*"]
 
-# Real S3-compatible storage even in dev (Cloudflare R2 for the portfolio
-# build, CLAUDE.md section 4), documents are never stored on local disk.
+# Real S3-compatible storage for general uploads in dev (Cloudflare R2
+# for the portfolio build, CLAUDE.md section 4). Handoff documents keep
+# base.py's local "documents" location instead: they are encrypted before
+# they're written (CLAUDE.md D14), so local disk only ever holds
+# ciphertext, and a dev machine doesn't need real R2 credentials to run a
+# full mock deal.
 STORAGES = {
     "default": {
         "BACKEND": "storages.backends.s3.S3Storage",
@@ -22,6 +26,7 @@ STORAGES = {
     "staticfiles": {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
+    "documents": STORAGES["documents"],  # noqa: F405
 }
 
 if SENTRY_DSN:  # noqa: F405

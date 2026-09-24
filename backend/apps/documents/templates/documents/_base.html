@@ -1,0 +1,68 @@
+{% comment %}
+Shared layout for every handoff document (rendered to PDF by
+apps/documents/render.py). Each document fills in the "body" block. The
+signature block and, on the signed copy, the audit certificate page are
+shared includes so both documents present signatures identically.
+
+Fonts: Liberation Sans is installed in backend/Dockerfile
+(fonts-liberation), so the PDF looks the same on every machine.
+{% endcomment %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{% block title %}{% endblock %}</title>
+<style>
+  @page {
+    size: Letter;
+    margin: 0.6in 0.7in 0.75in 0.7in;
+    @bottom-left {
+      content: "RightCar deal {{ deal_id }} | {{ title }} v{{ document_version }}";
+      font-size: 7.5pt;
+      color: #6b7280;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-size: 7.5pt;
+      color: #6b7280;
+    }
+  }
+  body { font-family: "Liberation Sans", Arial, sans-serif; font-size: 10pt; color: #111827; line-height: 1.35; }
+  h1 { font-size: 17pt; margin: 0 0 3pt 0; }
+  h2 { font-size: 11.5pt; margin: 12pt 0 4pt 0; border-bottom: 1px solid #d1d5db; padding-bottom: 2pt; page-break-after: avoid; }
+  .subtitle { color: #4b5563; margin: 0 0 8pt 0; }
+  .demo-banner { border: 2px solid #b45309; background: #fffbeb; color: #92400e; padding: 5pt 8pt; margin-bottom: 10pt; font-weight: bold; font-size: 9pt; }
+  table.fields { width: 100%; border-collapse: collapse; }
+  table.fields th { text-align: left; width: 38%; font-weight: normal; color: #4b5563; padding: 2.5pt 6pt 2.5pt 0; vertical-align: top; }
+  table.fields td { padding: 2.5pt 0; font-weight: bold; vertical-align: top; }
+  table.fields tr { border-bottom: 1px solid #f3f4f6; page-break-inside: avoid; }
+  .statement { margin: 6pt 0; }
+  .checkbox { display: inline-block; width: 9pt; height: 9pt; border: 1px solid #111827; margin-right: 5pt; text-align: center; line-height: 9pt; font-size: 8pt; }
+  .notice { font-size: 8pt; color: #4b5563; margin-top: 10pt; }
+  .signer { page-break-inside: avoid; }
+  .signatures { margin-top: 10pt; page-break-inside: avoid; }
+  .sig-row { display: flex; gap: 24pt; margin-bottom: 6pt; }
+  .sig { flex: 1; }
+  .sig-line { border-bottom: 1px solid #111827; height: 22pt; font-family: "Liberation Serif", serif; font-style: italic; font-size: 14pt; padding-left: 4pt; }
+  .sig-caption { font-size: 8.5pt; color: #4b5563; margin-top: 2pt; }
+  .audit { page-break-before: always; }
+  .audit table.fields th { width: 30%; }
+  .mono { font-family: "Liberation Mono", monospace; font-size: 8.5pt; font-weight: normal; word-break: break-all; }
+</style>
+</head>
+<body>
+  {% if demo_mode %}
+  <div class="demo-banner">DEMO DOCUMENT. Generated in RightCar's demo mode with simulated services. This is not a real sale and has no legal effect.</div>
+  {% endif %}
+
+  <h1>{{ title }}</h1>
+  <p class="subtitle">Private party sale in Maryland, arranged through RightCar. RightCar is not a party to this sale.</p>
+
+  {% block body %}{% endblock %}
+
+  {% include "documents/_signature_block.html" %}
+
+  {% if audit %}
+    {% include "documents/_audit_certificate.html" %}
+  {% endif %}
+</body>
+</html>

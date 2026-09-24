@@ -5,7 +5,9 @@
 # real outbox/webhook pipeline, not by calling the deals-level service
 # function directly, only the "who triggers" column's human actions are
 # called explicitly (create, invite, submit ID x2, propose/accept terms
-# x2, record odometer, sign, confirm handoff x2, approve release, close).
+# x2, record odometer, sign each document x2, confirm handoff x2, approve
+# release, close). Document generation and finalization run through the
+# outbox like every other background step.
 import pytest
 import responses
 
@@ -13,6 +15,7 @@ from apps.deals import services
 from apps.deals.models import DealRole
 from apps.deals.states import DealState
 from apps.deals.tests.factories import SAMPLE_VIN, UserFactory
+from apps.documents.services import current_documents, sign_document
 from apps.identity.services import start_verification
 from apps.integrations.tests.helpers import drain_outbox
 from apps.vehicles.adapters.vin_nhtsa import NHTSA_DECODE_URL
@@ -64,8 +67,22 @@ def test_full_deal_created_to_closed_via_mocks_and_simulated_webhooks():
     deal.refresh_from_db()
     assert deal.state == DealState.FUNDED
 
+    # Recording the odometer queues both handoff documents, then each
+    # party signs each one, and the last signature queues finalization.
     services.record_odometer(deal=deal, odometer_reading_miles=42_000)
-    deal = services.sign_documents(deal=deal)
+    drain_outbox()
+    documents = current_documents(deal)
+    assert len(documents) == 2
+    for document in documents:
+        for user in (seller, buyer):
+            sign_document(
+                document=document,
+                user=user,
+                typed_name=user.get_username(),
+                viewed_sha256=document.content_sha256,
+            )
+    drain_outbox()
+    deal.refresh_from_db()
     assert deal.state == DealState.DOCUMENTS_SIGNED
 
     deal = services.confirm_handoff(deal=deal, role=DealRole.BUYER)

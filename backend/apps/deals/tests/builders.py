@@ -51,8 +51,12 @@ def to_funded(deal: Deal, terms: DealTerms) -> Deal:
 
 
 def to_documents_signed(deal: Deal) -> Deal:
+    # Local import: apps.documents' test helpers import apps.deals, keep
+    # this module importable on its own.
+    from apps.documents.tests.helpers import generate_and_sign_all
+
     services.record_odometer(deal=deal, odometer_reading_miles=42_000)
-    return services.sign_documents(deal=deal)
+    return generate_and_sign_all(deal)
 
 
 def to_handoff_confirmed(deal: Deal) -> Deal:

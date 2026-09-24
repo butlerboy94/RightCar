@@ -71,10 +71,26 @@ def guard_funded(deal: Deal) -> None:
 
 
 def guard_documents_signed(deal: Deal) -> None:
+    # Local import, same reason as guard_closed below: apps.documents
+    # imports apps.deals (Document.deal).
+    from apps.documents.models import REQUIRED_HANDOFF_DOCUMENTS
+    from apps.documents.services import all_documents_fully_signed, current_document
+
     if deal.odometer_reading_miles is None:
         raise GuardError("The odometer reading must be recorded before documents can be signed.")
-    if deal.documents_fully_signed_at is None:
-        raise GuardError("Both parties must sign the bill of sale and odometer disclosure first.")
+    if not all_documents_fully_signed(deal):
+        raise GuardError(
+            "Both parties must sign the bill of sale and odometer disclosure, and the signed "
+            "copies must be stored, first."
+        )
+    for kind in REQUIRED_HANDOFF_DOCUMENTS:
+        document = current_document(deal, kind)
+        assert document is not None, "all_documents_fully_signed already guarantees this"
+        if document.data.get("odometer_miles") != deal.odometer_reading_miles:
+            raise GuardError(
+                f"The signed {document.get_kind_display().lower()} shows a different odometer "
+                "reading than the one recorded on the deal."
+            )
 
 
 def guard_handoff_confirmed(deal: Deal) -> None:

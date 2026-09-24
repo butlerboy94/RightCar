@@ -1,0 +1,23 @@
+{% comment %}
+Seller and buyer signature lines. On the unsigned copy (the one both
+parties review) the lines are blank. On the signed copy each line shows
+the name that party typed, and when they signed. The audit certificate
+page carries the full evidence (IP, device, document fingerprint).
+{% endcomment %}
+<div class="signatures">
+  <h2>Signatures</h2>
+  <div class="sig-row">
+    <div class="sig">
+      <div class="sig-line">{% if signatures.seller %}{{ signatures.seller.typed_name }}{% endif %}</div>
+      <div class="sig-caption">
+        Seller: {{ seller_name }}{% if signatures.seller %}, signed electronically {{ signatures.seller.signed_at_display }}{% endif %}
+      </div>
+    </div>
+    <div class="sig">
+      <div class="sig-line">{% if signatures.buyer %}{{ signatures.buyer.typed_name }}{% endif %}</div>
+      <div class="sig-caption">
+        Buyer: {{ buyer_name }}{% if signatures.buyer %}, signed electronically {{ signatures.buyer.signed_at_display }}{% endif %}
+      </div>
+    </div>
+  </div>
+</div>

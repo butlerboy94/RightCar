@@ -1,0 +1,53 @@
+{% extends "documents/_base.html" %}
+{% comment %}
+Bill of sale, signed by both parties at the handoff (CLAUDE.md D12).
+
+TODO(verify): the required contents of a Maryland bill of sale, and
+whether an MVA form (for example the MVA's own bill of sale form) must be
+used instead of or alongside this document, are unverified (CLAUDE.md
+section 18, "Required contents of a Maryland bill of sale and which MVA
+forms apply"). The fields below are the common elements of a
+private-party bill of sale, not a confirmed Maryland requirement list.
+Party addresses are also not collected anywhere yet.
+{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block body %}
+<h2>The sale</h2>
+<table class="fields">
+  <tr><th>Date of sale</th><td>{{ sale_date_display }}</td></tr>
+  <tr><th>Sale price</th><td>{{ price_display }}</td></tr>
+  <tr><th>Seller</th><td>{{ seller_name }}</td></tr>
+  <tr><th>Buyer</th><td>{{ buyer_name }}</td></tr>
+</table>
+
+<h2>The vehicle</h2>
+<table class="fields">
+  <tr><th>Vehicle identification number (VIN)</th><td>{{ vin }}</td></tr>
+  <tr><th>Year</th><td>{{ vehicle_year|default:"Not decoded" }}</td></tr>
+  <tr><th>Make</th><td>{{ vehicle_make|default:"Not decoded" }}</td></tr>
+  <tr><th>Model</th><td>{{ vehicle_model|default:"Not decoded" }}</td></tr>
+  <tr><th>Odometer reading at sale</th><td>{{ odometer_display }} miles</td></tr>
+</table>
+
+<h2>What both parties are agreeing to</h2>
+<p class="statement">
+  The seller sells, and the buyer buys, the vehicle described above for the sale price shown.
+  The seller states that they are the owner of the vehicle, that the title is free of any lien,
+  and that they have the right to sell it.
+</p>
+<p class="statement">
+  The buyer has had the chance to inspect the vehicle. Unless the two of you agreed otherwise in
+  writing, the vehicle is sold as is, with no warranty from the seller.
+</p>
+<p class="statement">
+  The buyer's payment is being held by a licensed escrow partner and is released to the seller
+  only after both parties confirm the handoff in RightCar.
+</p>
+
+<p class="notice">
+  RightCar prepared this document from the details both parties confirmed in the app. RightCar is
+  not the buyer, the seller, or a dealer, and this document is not legal advice. Keep a copy for
+  your records. The buyer will need it when titling the vehicle with the Maryland MVA.
+</p>
+{% endblock %}

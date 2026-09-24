@@ -152,12 +152,12 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 - [x] **Done when:** a full deal can run from `created` to `closed` using only mocks and simulated webhooks, and duplicate webhooks/requests have no effect (83 tests total, see `docs/BUILD_LOG.md`)
 
 ### 5. Documents and signing
-- [ ] Bill of sale template
-- [ ] Odometer disclosure template
-- [ ] WeasyPrint HTML → PDF rendering
-- [ ] Encrypted storage + presigned URLs
-- [ ] Built-in e-signature flow with audit trail
-- [ ] **Done when:** signed PDFs are generated, hashed, stored privately, and viewable through expiring links
+- [x] Bill of sale template (wording still `TODO(verify)` against Maryland requirements, see open items)
+- [x] Odometer disclosure template (same)
+- [x] WeasyPrint HTML → PDF rendering
+- [x] Encrypted storage + expiring view links (application-level encryption and 15-minute, user-bound signed links instead of provider presigned URLs, see [D14](./CLAUDE.md#d14-documents-encrypted-in-the-app-viewed-through-rightcar-signed-links-changed))
+- [x] Built-in e-signature flow with audit trail
+- [x] **Done when:** signed PDFs are generated, hashed, stored privately, and viewable through expiring links (126 tests total, plus a live smoke test through the real Celery worker, see `docs/BUILD_LOG.md`)
 
 ### 6. Maryland rules engine and checklist
 - [ ] `RuleSet`, `FeeRule`, `Requirement`, `ChecklistStep`, `BuyerChecklist` models
@@ -205,6 +205,8 @@ These require the owner's action, not code. Checked off here as they're resolved
 - [ ] Decide how the escrow partner's own fee is handled (absorbed vs. passed through)
 - [ ] Verify Persona's startup program terms
 - [ ] Decide per-state timeout durations for auto-expiring unresponsive deals
+- [ ] Confirm the e-signature consent wording satisfies the E-SIGN Act and Maryland law
+- [ ] Print each party's verified legal name on documents (needs the identity provider's name stored)
 
 **Maryland facts to verify against official sources**
 - [ ] Vehicle titling (excise) tax rate and calculation for private sales

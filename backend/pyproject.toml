@@ -29,6 +29,7 @@ dependencies = [
     "sentry-sdk>=2.0",
     "gunicorn>=22.0",
     "requests>=2.32",      # NHTSA vPIC VIN decode (apps.vehicles), real from day one
+    "cryptography>=42",    # Fernet field and document encryption (apps.core.encryption)
 ]
 
 [project.optional-dependencies]

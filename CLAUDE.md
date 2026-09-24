@@ -170,6 +170,14 @@ This section records every major decision, including the ones we changed. Read i
 
 - **Why:** title checks reduce risk but do not eliminate it. Promising a "guarantee" can create legal and insurance obligations. Use "verified title history" and "identity-verified seller" unless and until we back a guarantee with real money.
 
+### D14. Documents: encrypted in the app, viewed through RightCar-signed links (changed)
+
+- **Original idea:** store documents in object storage with the provider's at-rest encryption, and hand out the provider's own presigned URLs that expire in 15 minutes.
+- **Why it changed:** section 8 also requires application-level encryption for the names on these documents. Once a PDF is encrypted by RightCar before upload, a provider's presigned URL would only hand the viewer ciphertext. Relying on provider encryption alone also means one misconfigured (public) bucket exposes every bill of sale in plain text.
+- **Final decision:** every PDF is encrypted with `apps/core/encryption.py` (Fernet) before it is written, so storage only ever holds ciphertext. Links are minted by `apps/documents/storage.py::create_view_url()`: a Django-signed token naming the document, the variant (unsigned or signed), and the user it was issued to, valid for 15 minutes, generated per request after a permission check. `apps/documents/views.py` serves it only to that same logged-in user, re-checks their access to the deal, decrypts, and re-verifies the SHA-256 before serving. That is everything a presigned URL gives, plus two things it can't: a forwarded link is useless to anyone else, and revoked access takes effect immediately rather than when the link expires.
+- **Tradeoff we accept:** PDF bytes pass through Django instead of streaming straight from the bucket. Handoff documents are about 25 KB, so this is negligible on sync workers (D7).
+- **Side effect:** because storage only holds ciphertext, dev keeps documents on local disk (`backend/media/documents/`, gitignored) and needs no real R2 credentials to run a full mock deal. Only `prod.py` points the `documents` storage alias at S3-compatible storage.
+
 ---
 
 ## 4. Tech stack and reasoning
@@ -186,11 +194,11 @@ This section records every major decision, including the ones we changed. Read i
 | PDFs | WeasyPrint | HTML and CSS templates rendered to PDF, easy to preview and maintain |
 | Passkeys | py_webauthn | Standard Python WebAuthn implementation |
 | TOTP fallback | pyotp (or django-otp) | Authenticator app codes |
-| File storage | S3-compatible (Cloudflare R2 for portfolio, AWS S3 at launch) | Encrypted at rest, short-lived presigned URLs, R2 has low egress cost |
+| File storage | S3-compatible (Cloudflare R2 for portfolio, AWS S3 at launch) | Holds only application-encrypted ciphertext, served through 15-minute RightCar-signed links (D14), R2 has low egress cost |
 | Errors | Sentry | Error tracking in every environment except test |
 | Server | Gunicorn (sync workers in v1) | Standard, simple, fine because we poll instead of streaming (D7) |
 
-**WeasyPrint warning:** WeasyPrint depends on OS-level C libraries (Pango, Cairo, libffi, GDK-Pixbuf). `pip install weasyprint` succeeds without them, then PDF generation fails at runtime. The backend Dockerfile must install them first, and must use a Debian-based image (`python:3.12-slim`), not Alpine. Never move PDF generation to AWS Lambda, because the dependencies exceed Lambda's size limits.
+**WeasyPrint warning:** WeasyPrint depends on OS-level C libraries (Pango, Cairo, libffi, GDK-Pixbuf, and HarfBuzz-Subset for font subsetting). `pip install weasyprint` succeeds without them, then PDF generation fails at runtime. The backend Dockerfile must install them first, and must use a Debian-based image (`python:3.12-slim`), not Alpine. Never move PDF generation to AWS Lambda, because the dependencies exceed Lambda's size limits.
 
 ### Frontend
 
@@ -375,7 +383,7 @@ Note: once funds are in escrow, a deal can no longer be simply "cancelled." It m
 - **Step-up authentication** is required before funding and before releasing funds. Passkey first, TOTP fallback, SMS last resort. A successful step-up is valid for 5 minutes and only for that deal.
 - **Never store ID images, SSNs, or full bank details.** The identity provider and escrow partner hold those. We store their reference IDs and results.
 - **Encrypt sensitive fields** we do keep (names, addresses, phone numbers, dates of birth) at the application level, using the helper in `apps/core/encryption.py`.
-- **Documents are private.** Stored encrypted in object storage, accessed only through presigned URLs that expire in 15 minutes, generated per request after a permission check.
+- **Documents are private.** Encrypted by the application before they reach object storage, accessed only through signed links that expire in 15 minutes, generated per request after a permission check, bound to the user they were issued to, and re-checked when opened. Every read re-verifies the document's SHA-256 before serving it. See D14 and `apps/documents/storage.py`.
 - **Role-based access.** Buyers and sellers see only their own deals. Ops staff see only what they need. Every admin action is logged.
 - **Consent log.** Every consent (terms of service, identity check, e-signature, data sharing) is a `DealEvent` with a timestamp and IP address.
 - **Webhook signatures are always verified.** Unsigned or invalid webhooks are rejected and logged.
@@ -490,14 +498,15 @@ rightcar/
 │   │   │   ├── dev.py            # Local development (mocks on, debug on)
 │   │   │   ├── test.py           # Test runs (mocks on, fast password hashing)
 │   │   │   └── prod.py           # Production (security headers, real adapters, Sentry)
-│   │   ├── urls.py               # Root URL routing, API schema, admin
+│   │   ├── urls.py               # Root URL routing, API schema, admin, webhooks, document view links
 │   │   ├── celery.py             # Celery app and beat schedule
 │   │   └── wsgi.py
 │   │
 │   └── apps/
 │       ├── core/                 # Shared building blocks used by every app
 │       │   ├── money.py          # Cents helpers and display formatting
-│       │   ├── encryption.py     # Field-level encryption helpers
+│       │   ├── encryption.py     # Fernet encryption: bytes/str helpers plus EncryptedTextField and EncryptedJSONField (used for names and every stored document, D14)
+│       │   ├── demo.py           # is_demo_mode(): true while any identity, title, or escrow adapter is a mock (rule 14 in section 17)
 │       │   ├── idempotency.py    # run_idempotent(), the retry-safe helper for money actions
 │       │   ├── tests/
 │       │   └── models.py         # Base model with UUID primary key and timestamps, plus IdempotencyKey (Django only auto-imports models.py to discover models, so it has to live here even though the logic that uses it lives in idempotency.py)
@@ -539,11 +548,16 @@ rightcar/
 │       │   └── tests/            # test_ledger.py, test_fees.py
 │       │
 │       ├── documents/            # Bill of sale, odometer disclosure, signatures
-│       │   ├── models.py         # Document (with content hash), Signature (with audit data)
+│       │   ├── models.py         # Document (versioned, content hash, encrypted field snapshot), Signature (append-only, with audit data)
+│       │   ├── services.py       # Generate from the recorded odometer, sign_document(), finalize, all via the outbox
 │       │   ├── render.py         # HTML template plus data to PDF via WeasyPrint
-│       │   ├── storage.py        # Encrypted upload and presigned URLs
-│       │   ├── templates/documents/  # bill_of_sale.html, odometer_disclosure.html
-│       │   └── adapters/         # esign_base.py, esign_builtin.py
+│       │   ├── formatting.py     # Date and mileage display formats printed on documents
+│       │   ├── storage.py        # Encrypted put/get with hash checks, 15-minute user-bound view links (D14)
+│       │   ├── views.py, urls.py # /documents/view/<token>/, the only HTTP path to a stored document
+│       │   ├── admin.py          # Read-only documents and signatures for ops, with fresh view links
+│       │   ├── templates/documents/  # bill_of_sale.html, odometer_disclosure.html, plus shared _base, _signature_block, _audit_certificate
+│       │   ├── adapters/         # esign_base.py, esign_builtin.py
+│       │   └── tests/            # helpers.py, test_signing.py, test_storage_and_links.py, test_admin.py
 │       │
 │       ├── mva_guide/            # Maryland rules engine and buyer checklist
 │       │   ├── models.py         # RuleSet, FeeRule, Requirement, ChecklistStep, BuyerChecklist
@@ -638,6 +652,9 @@ rightcar/
 | Debug a stuck deal | Django Admin, deal event log, outbox messages, `docs/runbooks/` |
 | Change the bill of sale or odometer form | `backend/apps/documents/templates/documents/` |
 | Change how PDFs are generated | `backend/apps/documents/render.py` |
+| Change the signing rules or consent text | `backend/apps/documents/services.py` (`sign_document()`, `CONSENT_TEXT`) |
+| Change how documents are stored or how view links work | `backend/apps/documents/storage.py` and `views.py` (read D14 first) |
+| Encrypt a new sensitive field | `EncryptedTextField` / `EncryptedJSONField` from `backend/apps/core/encryption.py` |
 | Update a Maryland fee or rule | Django Admin for `mva_guide`, and `fixtures/maryland_v1.json`, with a source URL |
 | Change the buyer checklist questions | `backend/apps/mva_guide/interview.py` |
 | Change what the AI knows about a deal | `backend/apps/assistant/context.py` |
@@ -668,7 +685,7 @@ All variables are listed in `.env.example`. Never commit real values.
 | `DJANGO_SECRET_KEY` | Django secret key |
 | `DATABASE_URL` | PostgreSQL connection string |
 | `REDIS_URL` | Celery broker and cache |
-| `FIELD_ENCRYPTION_KEY` | Key for field-level encryption |
+| `FIELD_ENCRYPTION_KEY` | Secret for field-level and document encryption. Any high-entropy string (the Fernet key is derived from it with HKDF). Required in prod, and changing it makes every stored document and encrypted field unreadable. Generate with `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
 | `ALLOWED_HOSTS` | Comma-separated hostnames |
 | `FRONTEND_ORIGIN` | For CORS and passkey relying party origin |
 | `WEBAUTHN_RP_ID` | Passkey relying party ID (the domain) |
@@ -767,6 +784,8 @@ Checkboxes for these items are tracked in `README.md` (so there is one place pro
 - **Escrow partner.** Must support: ACH or bank-link funding for $30,000+, weekend availability, fast verification, vehicle transactions, an API with webhooks, and clear fees. Compare several providers, and confirm whether each actually holds funds as escrow or only moves money.
 - **Escrow fee handling.** Absorbed into the $198 or passed through? This decides profitability.
 - **Persona startup program terms** (unverified).
+- **E-signature consent.** Does the consent each signer gives (`CONSENT_TEXT` in `apps/documents/services.py`, stored verbatim on every `Signature`) satisfy the federal E-SIGN Act and Maryland's electronic transactions law for consumer signatures? In particular, is a separate up-front consent to do business electronically required before the first signature?
+- **Legal names on documents.** The bill of sale and odometer disclosure currently print each party's account name. They should print the legal name returned by the identity provider, which is not stored yet (`DealParty` has no legal-name field). Needed before launch, not before the demo.
 - **Per-state timeout durations.** How long an unresponsive deal sits in each state (`created`, `invited`, and so on) before it auto-expires is not defined anywhere yet. Needed before `apps/deals/tasks.py`'s expiration sweep can be written and scheduled in `config/celery.py`'s `beat_schedule`.
 
 ### Maryland facts to verify with official sources (MVA, Maryland Code)

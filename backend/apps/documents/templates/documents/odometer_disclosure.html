@@ -1,0 +1,54 @@
+{% extends "documents/_base.html" %}
+{% comment %}
+Odometer disclosure statement, signed by both parties at the handoff,
+after the mileage is recorded (CLAUDE.md D12: it must reflect the
+mileage at the moment ownership transfers).
+
+The three mileage statements below follow the structure of the federal
+odometer disclosure requirement (the seller certifies the reading and
+whether it reflects actual mileage).
+
+TODO(verify): whether Maryland requires its own form or wording, the
+exact federal statement text, and which older vehicles are exempt
+(CLAUDE.md section 18, "Odometer disclosure requirements and exemptions
+for older vehicles"). Until verified, this is RightCar's best-effort
+statement, not a confirmed compliant form.
+{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block body %}
+<h2>The vehicle</h2>
+<table class="fields">
+  <tr><th>Vehicle identification number (VIN)</th><td>{{ vin }}</td></tr>
+  <tr><th>Year, make, model</th><td>{{ vehicle_year|default:"" }} {{ vehicle_make|default:"" }} {{ vehicle_model|default:"" }}</td></tr>
+  <tr><th>Date of transfer</th><td>{{ sale_date_display }}</td></tr>
+  <tr><th>Seller (transferor)</th><td>{{ seller_name }}</td></tr>
+  <tr><th>Buyer (transferee)</th><td>{{ buyer_name }}</td></tr>
+</table>
+
+<h2>Odometer reading</h2>
+<table class="fields">
+  <tr><th>Odometer reading (no tenths)</th><td>{{ odometer_display }} miles</td></tr>
+</table>
+
+<p class="statement">
+  I, the seller, state that the odometer now reads the mileage shown above, and to the best of my
+  knowledge:
+</p>
+<p class="statement"><span class="checkbox">{% if odometer_status == "actual" %}X{% endif %}</span>
+  It reflects the actual mileage of the vehicle.</p>
+<p class="statement"><span class="checkbox">{% if odometer_status == "exceeds_mechanical_limits" %}X{% endif %}</span>
+  It reflects mileage in excess of the odometer's mechanical limits.</p>
+<p class="statement"><span class="checkbox">{% if odometer_status == "not_actual" %}X{% endif %}</span>
+  It is NOT the actual mileage. WARNING: odometer discrepancy.</p>
+
+<p class="statement">
+  The buyer signs below to acknowledge they received this disclosure from the seller.
+</p>
+
+<p class="notice">
+  Federal law requires the seller to state the mileage when ownership of a vehicle is transferred.
+  Giving a false statement can result in fines or imprisonment. RightCar prepared this document
+  from the reading recorded at the handoff. It is not legal advice.
+</p>
+{% endblock %}

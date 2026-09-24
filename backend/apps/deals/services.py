@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.payments import ledger
 from apps.payments.fees import get_buyer_fee_cents, get_seller_fee_cents
 
-from .models import Deal, DealParty, DealRole, DealTerms
+from .models import Deal, DealParty, DealRole, DealTerms, OdometerStatus
 from .states import DealState
 from .transitions import transition
 
@@ -176,21 +176,55 @@ def fund_deal(*, deal: Deal, funded_amount_cents: int, actor=None) -> Deal:
     return deal
 
 
-def record_odometer(*, deal: Deal, odometer_reading_miles: int) -> Deal:
-    """Records the mileage at handoff. Does not transition anything by
-    itself, sign_documents() does once both signatures are in."""
-    deal.odometer_reading_miles = odometer_reading_miles
-    deal.save(update_fields=["odometer_reading_miles", "updated_at"])
+def record_odometer(
+    *,
+    deal: Deal,
+    odometer_reading_miles: int,
+    odometer_status: str = OdometerStatus.ACTUAL,
+    actor=None,
+) -> Deal:
+    """Records the mileage at the handoff and queues the bill of sale and
+    odometer disclosure to be generated from it (CLAUDE.md D12: the
+    odometer disclosure must reflect the mileage when ownership
+    transfers, so documents are only prepared once it is recorded).
+
+    Can be corrected until anyone signs. Recording a different reading
+    before then makes apps.documents supersede the unsigned documents
+    with new versions. After the first signature it is locked, changing
+    it would mean invalidating someone's signature."""
+    # Local import: apps.documents.services imports back into this
+    # module (complete_document_signing), a module-level import here
+    # would be circular.
+    from apps.documents.services import (
+        DocumentError,
+        deal_has_any_signatures,
+        request_handoff_documents,
+    )
+
+    if deal.state != DealState.FUNDED:
+        raise DocumentError("The odometer is recorded at the handoff, after the buyer's funds are held.")
+    if odometer_reading_miles < 0:
+        raise DocumentError("The odometer reading can't be negative.")
+    if odometer_status not in OdometerStatus.values:
+        raise DocumentError(f"Unknown odometer status {odometer_status!r}.")
+
+    with db_transaction.atomic():
+        if deal_has_any_signatures(deal):
+            raise DocumentError(
+                "The documents have already been signed with the current reading, it can't be changed now."
+            )
+        deal.odometer_reading_miles = odometer_reading_miles
+        deal.odometer_status = odometer_status
+        deal.save(update_fields=["odometer_reading_miles", "odometer_status", "updated_at"])
+        request_handoff_documents(deal=deal)
     return deal
 
 
-def sign_documents(*, deal: Deal, actor=None) -> Deal:
-    """Records that both parties signed both documents and moves the deal
-    to 'documents_signed'. Real per-document, per-party Signature rows
-    land in build step 5 (apps.documents), this records the completed
-    outcome for now."""
-    deal.documents_fully_signed_at = timezone.now()
-    deal.save(update_fields=["documents_fully_signed_at", "updated_at"])
+def complete_document_signing(*, deal: Deal, actor=None) -> Deal:
+    """Moves the deal to 'documents_signed'. Called by
+    apps.documents.services once both parties have signed both documents
+    and the signed PDFs are stored. guard_documents_signed checks those
+    rows itself, so this can't be used to skip the actual signing."""
     return transition(
         deal_id=deal.id, to_state=DealState.DOCUMENTS_SIGNED, actor=actor, event_type="documents_signed"
     )

@@ -9,6 +9,7 @@ from apps.deals.models import Deal, DealEvent, DealParty, DealRole
 from apps.deals.states import DealState
 from apps.deals.tests.factories import SAMPLE_VIN, UserFactory
 from apps.deals.transitions import TransitionError, transition
+from apps.documents.tests.helpers import generate_and_sign_all
 from apps.payments import ledger
 
 pytestmark = pytest.mark.django_db
@@ -113,7 +114,7 @@ def test_full_happy_path_reaches_closed():
     assert deal.state == DealState.FUNDED
 
     services.record_odometer(deal=deal, odometer_reading_miles=42_000)
-    deal = services.sign_documents(deal=deal)
+    deal = generate_and_sign_all(deal)
     assert deal.state == DealState.DOCUMENTS_SIGNED
 
     deal = services.confirm_handoff(deal=deal, role=DealRole.BUYER)
@@ -132,8 +133,13 @@ def test_full_happy_path_reaches_closed():
     # second verification only), vehicle_verified, terms_agreed (on the
     # second acceptance only), funded, documents_signed,
     # handoff_confirmed (on the second confirmation only), funds_released,
-    # closed = 9 transitions.
-    assert DealEvent.objects.filter(deal=deal).count() == 9
+    # closed = 9 transitions. Document events (2 generated, 4 signed)
+    # are logged too but aren't state changes, their from_state and
+    # to_state are the same.
+    state_changes = [e for e in DealEvent.objects.filter(deal=deal) if e.from_state != e.to_state]
+    assert len(state_changes) == 9
+    assert DealEvent.objects.filter(deal=deal, event_type="document_generated").count() == 2
+    assert DealEvent.objects.filter(deal=deal, event_type="document_signed").count() == 4
 
     # The ledger settled: nothing left in escrow, the seller's payable
     # cleared, and the platform recognized exactly buyer_fee + seller_fee

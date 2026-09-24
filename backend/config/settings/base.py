@@ -3,6 +3,7 @@
 # 14 (environment variables). dev.py / test.py / prod.py import this and
 # override only what actually differs per environment.
 from pathlib import Path
+from typing import Any
 
 import environ
 
@@ -176,6 +177,25 @@ STORAGE_BUCKET = env("STORAGE_BUCKET", default="")
 STORAGE_ENDPOINT = env("STORAGE_ENDPOINT", default="")
 STORAGE_ACCESS_KEY = env("STORAGE_ACCESS_KEY", default="")
 STORAGE_SECRET_KEY = env("STORAGE_SECRET_KEY", default="")
+
+# Where signed and unsigned handoff documents are written, read only
+# through apps/documents/storage.py. Every file is encrypted by
+# apps.core.encryption before it is written, so the backend only ever
+# holds ciphertext (CLAUDE.md D14). Local disk by default (dev, tests),
+# prod.py points it at S3-compatible object storage.
+DOCUMENT_STORAGE_ROOT = BASE_DIR / "media" / "documents"
+STORAGES: dict[str, dict[str, Any]] = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+    "documents": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {"location": DOCUMENT_STORAGE_ROOT},
+    },
+}
 
 # --- Sentry. DSN is read here, but sentry_sdk.init() only runs in dev.py
 # and prod.py, never in test.py (CLAUDE.md section 4: "every environment

@@ -1,0 +1,39 @@
+{% comment %}
+Last page of every signed document: the e-signature audit trail. Lets
+anyone holding the PDF see who signed, when, from where, and which
+exact version of the document (by fingerprint) they were shown.
+{% endcomment %}
+<div class="audit">
+  <h1>Signature certificate</h1>
+  <p class="subtitle">This page records how and when this document was signed electronically.</p>
+
+  <h2>Document</h2>
+  <table class="fields">
+    <tr><th>Document</th><td>{{ title }}, version {{ document_version }}</td></tr>
+    <tr><th>Document ID</th><td class="mono">{{ audit.document_id }}</td></tr>
+    <tr><th>Deal ID</th><td class="mono">{{ deal_id }}</td></tr>
+    <tr><th>Fingerprint of the version that was signed (SHA-256)</th><td class="mono">{{ audit.content_sha256 }}</td></tr>
+    <tr><th>Signing method</th><td>{{ audit.esign_provider_display }}</td></tr>
+    <tr><th>Completed</th><td>{{ audit.completed_at_display }}</td></tr>
+  </table>
+
+  {% for sig in audit.signatures %}
+  <div class="signer">
+  <h2>{{ sig.role_display }}</h2>
+  <table class="fields">
+    <tr><th>Typed signature</th><td>{{ sig.typed_name }}</td></tr>
+    <tr><th>Signed at</th><td>{{ sig.signed_at_display }}</td></tr>
+    <tr><th>IP address</th><td>{{ sig.ip_address|default:"Not recorded" }}</td></tr>
+    <tr><th>Device</th><td class="mono">{{ sig.user_agent|default:"Not recorded" }}</td></tr>
+    <tr><th>Fingerprint of the document they were shown</th><td class="mono">{{ sig.document_sha256 }}</td></tr>
+    <tr><th>What they agreed to</th><td style="font-weight: normal;">{{ sig.consent_text }}</td></tr>
+  </table>
+  </div>
+  {% endfor %}
+
+  <p class="notice">
+    Each signer was shown the version of the document with the fingerprint above and signed that
+    exact version. RightCar refuses any signature made against a different version. The pages
+    before this certificate are that version, with the signatures filled in.
+  </p>
+</div>

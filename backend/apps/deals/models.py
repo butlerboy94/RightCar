@@ -4,21 +4,29 @@
 # trail (CLAUDE.md section 5.2). No code outside transitions.py may ever
 # set Deal.state directly (CLAUDE.md section 5.1, section 17 rule 5).
 #
-# Several fields below (vin_decoded_at, title_check_passed,
-# documents_fully_signed_at, and similar) are placeholder facts that a
-# later build step's real subsystem will set: apps.vehicles for vehicle
-# verification (build step 4), apps.documents for signing (build step 5).
-# Keeping them as plain fields on Deal for now keeps the state machine
-# itself fully testable without waiting on those subsystems, guards.py is
-# the single place that will change when a placeholder is replaced with a
-# real check. The ledger's placeholder (ledger_balanced) is already gone,
-# build step 3 replaced it with a real check against apps.payments.ledger.
+# Several fields below (vin_decoded_at, title_check_passed, and similar)
+# are facts recorded on Deal by the subsystem that produced them
+# (apps.vehicles for vehicle verification) so guards.py can check them
+# cheaply. Two earlier placeholders are already gone, replaced by real
+# checks in guards.py: ledger_balanced (build step 3, now checks
+# apps.payments.ledger) and documents_fully_signed_at (build step 5, now
+# checks apps.documents' Document and Signature rows).
 from django.conf import settings
 from django.db import models
 
 from apps.core.models import BaseModel
 
 from .states import DealState
+
+
+class OdometerStatus(models.TextChoices):
+    """The seller's statement about the odometer reading, printed on the
+    odometer disclosure (apps.documents). See that template for the
+    TODO(verify) on the exact required wording."""
+
+    ACTUAL = "actual", "Actual mileage"
+    EXCEEDS_MECHANICAL_LIMITS = "exceeds_mechanical_limits", "Exceeds mechanical limits"
+    NOT_ACTUAL = "not_actual", "Not actual mileage"
 
 
 class DealRole(models.TextChoices):
@@ -50,10 +58,12 @@ class Deal(BaseModel):
     # --- Funding. Real escrow adapter integration lands in build step 4 ---
     funded_amount_cents = models.BigIntegerField(null=True, blank=True)
 
-    # --- Handoff and signing. Real document/signature models land in
-    # build step 5 (apps.documents) ---
+    # --- Handoff. The paperwork itself (and its signatures) lives in
+    # apps.documents, generated from these values ---
     odometer_reading_miles = models.PositiveIntegerField(null=True, blank=True)
-    documents_fully_signed_at = models.DateTimeField(null=True, blank=True)
+    odometer_status = models.CharField(
+        max_length=32, choices=OdometerStatus.choices, default=OdometerStatus.ACTUAL
+    )
     buyer_confirmed_handoff_at = models.DateTimeField(null=True, blank=True)
     seller_confirmed_handoff_at = models.DateTimeField(null=True, blank=True)
 

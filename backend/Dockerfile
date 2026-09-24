@@ -1,5 +1,7 @@
 # python:3.12-slim, not Alpine. WeasyPrint needs OS-level C libraries
-# (Pango, Cairo, libffi, GDK-Pixbuf) that only resolve cleanly on Debian.
+# (Pango, Cairo, libffi, GDK-Pixbuf, and HarfBuzz-Subset for font
+# subsetting, which newer WeasyPrint versions warn will become required)
+# that only resolve cleanly on Debian.
 # `pip install weasyprint` succeeds without them and then PDF generation
 # fails at runtime, so they are installed before any pip install runs.
 # See CLAUDE.md section 4 for the full explanation. Never move this image
@@ -13,6 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libpango-1.0-0 \
     libpangocairo-1.0-0 \
+    libharfbuzz-subset0 \
     libcairo2 \
     libgdk-pixbuf-2.0-0 \
     libffi-dev \

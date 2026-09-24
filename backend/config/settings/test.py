@@ -2,6 +2,8 @@
 # hashing, and Celery tasks run synchronously so a test can call a service
 # function and immediately assert on what the outbox/task did, without a
 # real worker running. No Sentry here, ever (CLAUDE.md section 4).
+import tempfile
+
 from .base import *  # noqa: F403
 
 DEBUG = False
@@ -12,3 +14,11 @@ PASSWORD_HASHERS = [
 
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
+
+# Every test run writes its (encrypted) documents to a fresh throwaway
+# directory, never to the dev media/ folder.
+STORAGES["documents"]["OPTIONS"]["location"] = tempfile.mkdtemp(prefix="rightcar-test-documents-")  # noqa: F405
+
+# A fixed key if the environment doesn't provide one, so tests never
+# depend on a developer's .env.
+FIELD_ENCRYPTION_KEY = FIELD_ENCRYPTION_KEY or "test-only-field-encryption-key"  # noqa: F405
