@@ -27,3 +27,11 @@ FIELD_ENCRYPTION_KEY = FIELD_ENCRYPTION_KEY or "test-only-field-encryption-key" 
 # every test signs someone in. Tests get a rate nobody reaches, and
 # apps/accounts/tests/test_throttling.py checks the throttle itself.
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["auth"] = "10000/min"  # noqa: F405
+
+# Fixed origins, so tests pass the same way whatever a developer's .env
+# says (for example while it points at an HTTPS tunnel for phone testing,
+# docs/runbooks/phone-testing.md).
+FRONTEND_ORIGIN = "http://localhost:3000"
+CORS_ALLOWED_ORIGINS = [FRONTEND_ORIGIN]
+CSRF_TRUSTED_ORIGINS = [FRONTEND_ORIGIN]
+WEBAUTHN_RP_ID = "localhost"

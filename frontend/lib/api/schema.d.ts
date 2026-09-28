@@ -557,8 +557,33 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description POST /api/invites/claim/: join a deal from an invite link. */
+        /**
+         * @description POST /api/invites/claim/: join a deal from an invite link.
+         *     GET /api/invites/preview/?token=: what the link is for, signed out
+         *     or in (CLAUDE.md D17).
+         */
         post: operations["invites_claim_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description POST /api/invites/claim/: join a deal from an invite link.
+         *     GET /api/invites/preview/?token=: what the link is for, signed out
+         *     or in (CLAUDE.md D17).
+         */
+        get: operations["invites_preview_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -751,6 +776,33 @@ export interface components {
             /** @description The other person's email or phone number. */
             contact: string;
         };
+        /**
+         * @description GET /api/invites/preview/. status: "open" (anyone can join),
+         *     "joined" (you already did), "own_link" (you sent it), "taken"
+         *     (someone else joined), "closed" (the deal ended). details only for
+         *     the first three, see apps/deals/invites.py.
+         */
+        InvitePreview: {
+            status: components["schemas"]["InvitePreviewStatusEnum"];
+            /** Format: uuid */
+            deal_id: string | null;
+            details: components["schemas"]["InvitePreviewDetails"] | null;
+        };
+        InvitePreviewDetails: {
+            vin: string;
+            asking_price_cents: number;
+            invited_by_first_name: string;
+            your_role: components["schemas"]["DealRoleEnum"];
+        };
+        /**
+         * @description * `open` - open
+         *     * `joined` - joined
+         *     * `own_link` - own_link
+         *     * `taken` - taken
+         *     * `closed` - closed
+         * @enum {string}
+         */
+        InvitePreviewStatusEnum: "open" | "joined" | "own_link" | "taken" | "closed";
         InviteResult: {
             deal: components["schemas"]["DealDetail"];
             invite_url: string;
@@ -1737,6 +1789,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClaimInviteResult"];
+                };
+            };
+        };
+    };
+    invites_preview_retrieve: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePreview"];
                 };
             };
         };

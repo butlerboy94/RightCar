@@ -31,6 +31,13 @@ export function inviteOtherParty(
   });
 }
 
+export type InvitePreview = Schemas["InvitePreview"];
+
+/** What an invite link is for. Works signed out (CLAUDE.md D17). */
+export function getInvitePreview(token: string): Promise<InvitePreview> {
+  return apiFetch<InvitePreview>(`/api/invites/preview/?token=${encodeURIComponent(token)}`);
+}
+
 export function claimInvite(token: string): Promise<Schemas["ClaimInviteResult"]> {
   return apiFetch<Schemas["ClaimInviteResult"]>("/api/invites/claim/", {
     method: "POST",

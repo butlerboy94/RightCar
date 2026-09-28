@@ -193,8 +193,8 @@ This section records every major decision, including the ones we changed. Read i
 
 ### D17. Browsing never needs an account. Creating one always needs a passkey.
 
-- **Decision (owner):** anyone can browse cars without an account, the way CarGurus and Autotrader work for both private party and dealer listings. An account is optional at any time (to save searches or favorites, say), and creating one always includes setting up a passkey, as D16 already does. An account, and the identity check that comes with a deal, become required only once someone has found a car and wants to move forward on it.
-- **What it means today:** v1 has no listings to browse (D1, section 2), so nothing changes in the current flow. The public landing page and the deal-room model stay as they are.
+- **Decision (owner):** anyone can browse cars without an account, the way CarGurus and Autotrader work for both private party and dealer listings. An account is optional at any time (to save searches or favorites, say), and creating one always includes setting up a way to sign in: a passkey, or an authenticator app for devices that can't make one (D8, the owner confirmed keeping this fallback). D16 already works this way. An account, and the identity check that comes with a deal, become required only once someone has found a car and wants to move forward on it.
+- **What it means today:** v1 has no listings to browse (D1, section 2). The one place it applies is the invite link: anyone who opens it sees the car's VIN, the asking price, who sent it, and which side they'd be on, before being asked to create an account (`GET /api/invites/preview/`). Once someone has joined, the same link shows nobody else anything about the deal.
 - **What it means later:** the marketplace must be built browse-first. Search, results, and listing pages are fully public and never behind sign-in. The account and passkey prompt appears at the moment of commitment (starting a deal or making an offer), and it comes back to the listing the person was on afterwards.
 
 ---
@@ -565,7 +565,7 @@ rightcar/
 │       │   ├── services.py       # Use cases: create deal, invite, accept terms, cancel, etc.
 │       │   ├── tasks.py          # Expiration checks and other scheduled work
 │       │   ├── admin.py          # Read-only event log, safe ops actions that call transition()
-│       │   ├── invites.py        # Signed 7-day invite links, claim_invite()
+│       │   ├── invites.py        # Signed 7-day invite links, invite_preview() (works signed out, D17), claim_invite()
 │       │   ├── api/              # /api/deals/ and /api/invites/: actions.py (available_actions, what the caller can do now), serializers.py (build_deal_detail), views.py, urls.py
 │       │   └── tests/            # factories.py, builders.py, test_states.py, test_guards.py, test_transitions.py, test_transition_edges.py, test_services.py, test_api.py (a full deal over HTTP)
 │       │
@@ -640,7 +640,7 @@ rightcar/
     │   ├── providers.tsx         # TanStack Query and toasts
     │   ├── page.tsx              # Landing page
     │   ├── (auth)/               # login (passkey, or email plus code), register (then passkey or authenticator setup)
-    │   ├── join/[token]/         # Opening an invite link: sign in or register, then claim
+    │   ├── join/[token]/         # Opening an invite link: a preview anyone can see (D17), then sign in or register, then Join
     │   ├── deals/
     │   │   ├── page.tsx          # My deals
     │   │   ├── new/              # Start a deal (role, VIN, asking price)

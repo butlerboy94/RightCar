@@ -307,6 +307,24 @@ class ClaimInviteSerializer(serializers.Serializer):
     token = serializers.CharField()
 
 
+class InvitePreviewDetailsSerializer(serializers.Serializer):
+    vin = serializers.CharField()
+    asking_price_cents = serializers.IntegerField()
+    invited_by_first_name = serializers.CharField()
+    your_role = serializers.ChoiceField(choices=DealRole.choices)
+
+
+class InvitePreviewSerializer(serializers.Serializer):
+    """GET /api/invites/preview/. status: "open" (anyone can join),
+    "joined" (you already did), "own_link" (you sent it), "taken"
+    (someone else joined), "closed" (the deal ended). details only for
+    the first three, see apps/deals/invites.py."""
+
+    status = serializers.ChoiceField(choices=["open", "joined", "own_link", "taken", "closed"])
+    deal_id = serializers.UUIDField(allow_null=True)
+    details = InvitePreviewDetailsSerializer(allow_null=True)
+
+
 class ClaimInviteResultSerializer(serializers.Serializer):
     deal_id = serializers.UUIDField()
 

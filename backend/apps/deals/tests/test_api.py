@@ -383,3 +383,71 @@ def test_identity_check_cannot_be_started_twice():
     assert again.status_code == 409
     assert "in progress" in again.json()["detail"]
     assert _deal(buyer, deal.id)["parties"][0]["identity_status"] == "pending"
+
+
+# --- Invite preview (CLAUDE.md D17: looking never needs an account) ---
+
+
+def _invite_token(deal):
+    creator = APIClient()
+    creator.force_login(deal.created_by)
+    url = creator.post(f"/api/deals/{deal.id}/invite/", {"contact": "x@example.com"}, format="json").json()["invite_url"]
+    return url.split("/join/")[1]
+
+
+def test_invite_preview_works_signed_out():
+    deal, *_ = _people_on("created")
+    token = _invite_token(deal)
+    preview = _ok(APIClient().get(f"/api/invites/preview/?token={token}"))
+    assert preview["status"] == "open"
+    assert preview["deal_id"] is None  # nothing to open until they join
+    assert preview["details"] == {
+        "vin": deal.vin,
+        "asking_price_cents": deal.asking_price_cents,
+        "invited_by_first_name": deal.created_by.get_short_name(),
+        "your_role": DealRole.SELLER,
+    }
+
+
+def test_invite_preview_after_joining():
+    deal, *_ = _people_on("created")
+    token = _invite_token(deal)
+    joiner, stranger = Person(), Person()
+    _ok(joiner.post("/api/invites/claim/", {"token": token}))
+
+    mine = _ok(joiner.get(f"/api/invites/preview/?token={token}"))
+    assert mine["status"] == "joined"
+    assert mine["deal_id"] == str(deal.id)
+
+    # A forwarded link shows nothing about the deal to anyone else.
+    for client in (stranger.client, APIClient()):
+        theirs = _ok(client.get(f"/api/invites/preview/?token={token}"))
+        assert theirs == {"status": "taken", "deal_id": None, "details": None}
+
+
+def test_invite_preview_for_the_sender():
+    deal, *_ = _people_on("created")
+    token = _invite_token(deal)
+    creator = APIClient()
+    creator.force_login(deal.created_by)
+    preview = _ok(creator.get(f"/api/invites/preview/?token={token}"))
+    assert preview["status"] == "own_link"
+    assert preview["deal_id"] == str(deal.id)
+
+
+def test_invite_preview_for_a_cancelled_deal():
+    deal, *_ = _people_on("created")
+    token = _invite_token(deal)
+    from apps.deals import services
+
+    services.cancel_deal(deal=deal)
+    assert _ok(APIClient().get(f"/api/invites/preview/?token={token}")) == {
+        "status": "closed",
+        "deal_id": None,
+        "details": None,
+    }
+
+
+def test_invite_preview_rejects_a_bad_link():
+    assert APIClient().get("/api/invites/preview/?token=nope").status_code == 409
+    assert APIClient().get("/api/invites/preview/").status_code == 400

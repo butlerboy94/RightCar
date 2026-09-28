@@ -18,6 +18,7 @@ from django.db import transaction
 
 from .models import DealEvent, DealParty
 from .services import DealActionError
+from .states import DealState
 
 INVITE_VALID_FOR_SECONDS = 7 * 24 * 60 * 60
 _SALT = "rightcar.deals.invite"
@@ -45,6 +46,43 @@ def party_for_token(token: str) -> DealParty:
     if party is None:
         raise DealActionError("This invite link isn't valid.")
     return party
+
+
+def invite_preview(*, token: str, user) -> dict:
+    """What someone sees when they open an invite link, before they have
+    an account (CLAUDE.md D17: looking never needs an account, joining
+    does). Works signed out, so it shares only what the invited person
+    needs to decide: the car's VIN, the asking price, the first name of
+    whoever invited them, and which side they'd be on.
+
+    Once the link has been claimed, it shows those details only to the
+    person who claimed it. A forwarded link tells anyone else nothing
+    beyond "already taken"."""
+    party = party_for_token(token)
+    deal = party.deal
+    viewer_id = getattr(user, "pk", None) if getattr(user, "is_authenticated", False) else None
+    open_states = (DealState.CREATED, DealState.INVITED)
+
+    if viewer_id is not None and deal.created_by_id == viewer_id:
+        status = "own_link"
+    elif party.user_id is not None:
+        status = "joined" if party.user_id == viewer_id else "taken"
+    elif deal.state not in open_states:
+        status = "closed"
+    else:
+        status = "open"
+
+    preview: dict = {"status": status, "deal_id": None, "details": None}
+    if status in ("open", "joined", "own_link"):
+        preview["details"] = {
+            "vin": deal.vin,
+            "asking_price_cents": deal.asking_price_cents,
+            "invited_by_first_name": deal.created_by.get_short_name(),
+            "your_role": party.role,
+        }
+    if status in ("joined", "own_link"):
+        preview["deal_id"] = deal.id
+    return preview
 
 
 def claim_invite(*, token: str, user, ip_address: str | None = None) -> DealParty:

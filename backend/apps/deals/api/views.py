@@ -15,6 +15,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.accounts.step_up import require_step_up
@@ -250,7 +251,30 @@ class DealViewSet(viewsets.ViewSet):
 
 
 class ClaimInviteViewSet(viewsets.ViewSet):
-    """POST /api/invites/claim/: join a deal from an invite link."""
+    """POST /api/invites/claim/: join a deal from an invite link.
+    GET /api/invites/preview/?token=: what the link is for, signed out
+    or in (CLAUDE.md D17)."""
+
+    # Both endpoints check a token someone could try to guess, so both
+    # share the sign-in rate limit.
+    throttle_scope = "auth"
+
+    def get_permissions(self):
+        # The preview is the one deal endpoint that works signed out.
+        if self.action == "preview":
+            return [AllowAny()]
+        return super().get_permissions()
+
+    @extend_schema(
+        parameters=[OpenApiParameter(name="token", location=OpenApiParameter.QUERY, required=True)],
+        responses=s.InvitePreviewSerializer,
+    )
+    @action(detail=False, methods=["get"])
+    def preview(self, request):
+        token = request.query_params.get("token", "")
+        if not token:
+            raise ValidationError({"detail": "This invite link isn't valid."})
+        return Response(s.InvitePreviewSerializer(invites.invite_preview(token=token, user=request.user)).data)
 
     @extend_schema(request=s.ClaimInviteSerializer, responses=s.ClaimInviteResultSerializer)
     @action(detail=False, methods=["post"])

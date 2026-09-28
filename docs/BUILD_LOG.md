@@ -4,6 +4,15 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-28 (invite preview, D17)
+
+- Owner decisions: keep the authenticator app fallback at sign-up (D8), and build the invite preview. D17 updated to match.
+- `GET /api/invites/preview/?token=` is the one deal endpoint that works signed out. It returns the VIN, asking price, the inviter's first name, and the role you'd take, with a status of open, joined, own_link, taken, or closed. Details are only shown for open, joined, and own_link, so a forwarded link that someone already claimed shows nothing about the deal. It shares the sign-in throttle. 5 new tests.
+- The join page now shows that preview first, with "Join as the buyer/seller" for signed-in people, instead of claiming automatically.
+- Bug (found live through the tunnel): the join page double-encoded the invite token. Next's `useParams()` returns the segment still URL-encoded, and Django signing tokens contain `:`, so the browser sent `%253A`. This would also have broken claiming from a browser. Step 7c's live test missed it because the seller joined through a script. Fixed with `decodeURIComponent`.
+- Test settings now pin `FRONTEND_ORIGIN` and `WEBAUTHN_RP_ID`. Before that, the tunnel values in `.env` leaked into the tests, and a passkey test failed because it saw the tunnel hostname.
+- Verified: 258 backend tests, the schema validates with no warnings, types regenerated, frontend lint, typecheck, and 49 tests clean. The preview was checked live through the tunnel.
+
 ## 2026-09-28 (product decision)
 
 - Owner decision, recorded as D17: browsing cars never requires an account, and creating an account always requires a passkey. No code change, since v1 has no listings yet. It sets the rule for the future marketplace.
