@@ -4,6 +4,10 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-28 (backlog: saved invites)
+
+- Owner request for later, recorded under D17: a signed-in person's opened invites are saved to an "Invites" list, and removed when they delete one or when the vehicle is no longer available. Not built.
+
 ## 2026-09-28 (invite preview, D17)
 
 - Owner decisions: keep the authenticator app fallback at sign-up (D8), and build the invite preview. D17 updated to match.
