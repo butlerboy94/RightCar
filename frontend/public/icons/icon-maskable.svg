@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Maskable variant: full-bleed background with the mark inside the
+       central safe zone, so Android can crop it to any shape. -->
+  <rect width="512" height="512" fill="#0f172a"/>
+  <text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle"
+        font-family="Arial, sans-serif" font-weight="700" font-size="170" fill="#ffffff">RC</text>
+</svg>

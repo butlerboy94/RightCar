@@ -171,7 +171,7 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 - [x] Responsive dialog pattern (Dialog on desktop, Drawer on mobile)
 - [x] State-aware polling
 - [x] Generated API types (`make types`)
-- [ ] PWA setup (manifest, service worker, install prompt)
+- [ ] PWA setup (manifest, service worker, install prompt) (manifest, icons, and service worker verified in Chrome; the install prompt still needs a check on a real phone)
 - [ ] **Done when:** two people on two phones can complete a mock deal, and each screen updates within a few seconds of the other
 
 ### 8. AI assistant

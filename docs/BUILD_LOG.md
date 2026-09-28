@@ -4,6 +4,13 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-28 (build step 7, phase 7d: PWA)
+
+- Checked the current guidance before installing anything, as CLAUDE.md asked. The bundled Next 16 PWA guide says install prompts don't need offline support, and points to Serwist only for full offline caching. A money app shouldn't serve deal screens from a cache, so I wrote a small `public/sw.js` instead: network first for page loads, `offline.html` when the network is down, and `/api` and `/documents` never touched. Served with no-cache and CSP headers from `next.config.ts`, per the guide. Recorded in the section 4 table.
+- Icons: the manifest only had an SVG, and iOS needs a PNG `apple-touch-icon`. Added a maskable SVG and rendered PNGs (192, 512, maskable 512, apple 180) with the `sharp` that Next already installs. pnpm doesn't hoist it, so resolve it through Next: `require(require.resolve('sharp', { paths: [require.resolve('next')] }))`.
+- Install prompt (`components/pwa.tsx`): saves Chrome's `beforeinstallprompt` event, and only offers to install after creating or joining a deal (a session flag), never on the first visit. iPhone Safari gets the Share, then "Add to Home Screen" steps instead. "Not now" is remembered.
+- Verified in Chrome: the manifest is served as `application/manifest+json` with 4 icons, `sw.js` has the right headers and registers at scope `/` with its shell cache, the apple-touch-icon and theme-color are in the head, and deal screens still load live data with the worker active.
+
 ## 2026-09-28 (build step 7, phase 7c: frontend flows)
 
 - Built every screen: landing, register (then passkey or authenticator setup), sign in, security settings, my deals, new deal, join by invite link, the deal overview, the verify, terms, fund, handoff, and release steps, and the titling checklist. The next step on each screen comes from the server's `available_actions`, and the waiting copy is in `lib/deal-progress.ts`. Money actions go through `components/deal/money-action.tsx`, which makes the idempotency key when the drawer opens and handles step-up inline, retrying with the same key.

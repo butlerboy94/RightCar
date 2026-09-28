@@ -10,6 +10,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Loading } from "@/components/app-shell";
+import { markInstallMoment } from "@/components/pwa";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/hooks/use-session";
 import { errorMessage } from "@/lib/api/client";
@@ -30,7 +31,10 @@ export default function JoinPage() {
     if (!ready || claimed.current) return;
     claimed.current = true;
     claimInvite(token)
-      .then(({ deal_id }) => router.replace(`/deals/${deal_id}`))
+      .then(({ deal_id }) => {
+        markInstallMoment();
+        router.replace(`/deals/${deal_id}`);
+      })
       .catch((err) => setError(errorMessage(err)));
   }, [ready, token, router]);
 

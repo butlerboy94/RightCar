@@ -11,6 +11,7 @@ import { DealScreen } from "@/components/deal/deal-screen";
 import { DealTimeline } from "@/components/deal/deal-timeline";
 import { InviteForm, InviteLink } from "@/components/deal/invite-panel";
 import { NextStep } from "@/components/deal/next-step";
+import { InstallPrompt } from "@/components/pwa";
 import { ResponsiveDialog } from "@/components/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -145,6 +146,7 @@ export default function DealOverviewPage() {
               ) : null
             }
           />
+          <InstallPrompt />
           <People deal={deal} />
           <Card size="sm">
             <CardHeader>

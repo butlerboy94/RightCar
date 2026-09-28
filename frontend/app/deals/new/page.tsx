@@ -9,6 +9,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Loading } from "@/components/app-shell";
+import { markInstallMoment } from "@/components/pwa";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,6 +44,7 @@ export default function NewDealPage() {
     try {
       const deal = await createDeal({ role, vin: cleanVin, asking_price_cents: cents });
       setDeal(deal);
+      markInstallMoment();
       router.push(`/deals/${deal.id}`);
     } catch (error) {
       toast.error(errorMessage(error));

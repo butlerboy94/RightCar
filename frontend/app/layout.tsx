@@ -23,6 +23,10 @@ export const metadata: Metadata = {
   description:
     "Maryland private party car sales, verified, escrow protected, and simple.",
   manifest: "/manifest.webmanifest",
+  // iOS ignores most of the manifest: it needs its own icon (a PNG, not
+  // SVG) and these flags to open full screen from the home screen.
+  icons: { icon: "/icons/icon.svg", apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "RightCar", statusBarStyle: "default" },
 };
 
 // viewport-fit=cover lets the app draw under the notch/home indicator on
@@ -32,6 +36,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#0f172a",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

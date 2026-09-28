@@ -225,7 +225,7 @@ This section records every major decision, including the ones we changed. Read i
 | Passkeys (browser side) | @simplewebauthn/browser | Runs the WebAuthn prompts, pairs with py_webauthn on the backend |
 | Unit tests | Vitest | Fast, TypeScript native, no config beyond the `@` alias |
 | API types | openapi-typescript | Generates TypeScript types from the Django OpenAPI schema |
-| PWA | Web app manifest plus a service worker (Serwist is the maintained successor to next-pwa; verify current recommendation before installing) | Installable, full screen, offline shell (D9) |
+| PWA | Web app manifest plus a small hand-written service worker (`public/sw.js`) | Installable, full screen, an offline page (D9). Serwist was considered and not needed: the Next.js guide says install prompts don't need offline caching, and a money app must never serve deal screens from a cache |
 
 ### Infrastructure
 
@@ -478,7 +478,8 @@ The assistant (`apps/assistant/`) helps users understand the process, their docu
 - **Money display** always goes through `lib/money.ts`. Components never do math on money.
 - **Types come from `lib/api/schema.d.ts`** (generated). Never hand-write API types.
 - **Camera access** (ID capture, VIN barcode scanning) uses standard browser APIs and must have a manual entry fallback.
-- **Install prompt.** Prompt users to add RightCar to their home screen at a natural moment (after creating or joining a deal), never on first visit. The app must work fully in a normal browser too.
+- **Install prompt.** Prompt users to add RightCar to their home screen at a natural moment (after creating or joining a deal), never on first visit. The app must work fully in a normal browser too. `components/pwa.tsx` does this: a real install button where the browser supports it, and the Share, then "Add to Home Screen" steps on iPhone Safari.
+- **Service worker.** `public/sw.js` only shows `offline.html` when a page load fails. It never caches API responses, deal screens, or documents, so nobody is ever shown a stale money state. Bump its `CACHE` name when changing what it stores.
 - **Accessibility.** Use the Radix-based shadcn components as provided. Every interactive element must be keyboard and screen reader accessible.
 
 ---
@@ -624,7 +625,9 @@ rightcar/
     ├── components.json           # shadcn/ui config
     ├── public/
     │   ├── manifest.webmanifest  # PWA manifest
-    │   └── icons/
+    │   ├── sw.js                 # Service worker: offline page only, never caches /api or /documents
+    │   ├── offline.html          # Self-contained page shown when a screen can't load offline
+    │   └── icons/                # SVG source, PNGs for Android and iOS (apple-touch-icon), maskable variant
     │
     ├── app/                      # Next.js App Router
     │   ├── layout.tsx            # Root layout, viewport-fit=cover, providers, app shell
@@ -650,6 +653,7 @@ rightcar/
     │   ├── ui/                   # shadcn/ui components (owned code)
     │   ├── responsive-dialog.tsx # Dialog on desktop, Drawer on mobile
     │   ├── app-shell.tsx         # Header, demo-mode banner, the phone-width column
+    │   ├── pwa.tsx               # Service worker registration and the install prompt (after creating or joining a deal)
     │   ├── auth/                 # Credential setup: passkey first, authenticator app (QR code) fallback
     │   └── deal/                 # deal-screen (load, guard, back link), header, timeline, next step, invite, fee breakdown, money-action (idempotency key plus step-up)
     │
@@ -715,7 +719,8 @@ rightcar/
 | Change a state's label in the UI | `frontend/lib/deal-states.ts` |
 | Add a UI component | `npx shadcn@latest add <component>` into `frontend/components/ui/` |
 | Change colors, spacing, fonts | `frontend/tailwind.config.ts` |
-| Change PWA name or icons | `frontend/public/manifest.webmanifest` and `frontend/public/icons/` |
+| Change PWA name or icons | `frontend/public/manifest.webmanifest` and `frontend/public/icons/` (regenerate the PNGs from the SVGs, see `docs/BUILD_LOG.md`, and the iOS icon in `app/layout.tsx` metadata) |
+| Change offline behavior | `frontend/public/sw.js` and `offline.html` (read section 11 first) |
 | Add an environment variable | `.env.example`, settings, and section 14 of this file |
 | Change CI | `.github/workflows/ci.yml` |
 | Change local services | `docker-compose.yml` |
