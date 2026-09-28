@@ -17,6 +17,13 @@ from .states import DealState
 from .transitions import transition
 
 
+class DealActionError(Exception):
+    """A person tried an action that doesn't fit where the deal is or who
+    they are on it (the seller trying to fund, a second funding attempt).
+    The message is safe to show them. Different from GuardError, which is
+    the state machine itself refusing a move."""
+
+
 def create_deal(*, creator, role: str, vin: str, asking_price_cents: int) -> Deal:
     """Starts a new deal. The creator takes one role (buyer or seller),
     state starts at 'created'. Does not transition anything, 'invited'

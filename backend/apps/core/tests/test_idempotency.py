@@ -14,7 +14,7 @@ pytestmark = pytest.mark.django_db
 
 def make_user():
     User = get_user_model()
-    return User.objects.create(username=f"user-{User.objects.count() + 1}")
+    return User.objects.create_user(email=f"user-{User.objects.count() + 1}@example.com")
 
 
 def test_same_key_same_body_runs_compute_once():

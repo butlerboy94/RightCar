@@ -22,3 +22,8 @@ STORAGES["documents"]["OPTIONS"]["location"] = tempfile.mkdtemp(prefix="rightcar
 # A fixed key if the environment doesn't provide one, so tests never
 # depend on a developer's .env.
 FIELD_ENCRYPTION_KEY = FIELD_ENCRYPTION_KEY or "test-only-field-encryption-key"  # noqa: F405
+
+# The real sign-in throttle (base.py) would trip across a test run, since
+# every test signs someone in. Tests get a rate nobody reaches, and
+# apps/accounts/tests/test_throttling.py checks the throttle itself.
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["auth"] = "10000/min"  # noqa: F405

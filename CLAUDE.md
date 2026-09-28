@@ -178,6 +178,19 @@ This section records every major decision, including the ones we changed. Read i
 - **Tradeoff we accept:** PDF bytes pass through Django instead of streaming straight from the bucket. Handoff documents are about 25 KB, so this is negligible on sync workers (D7).
 - **Side effect:** because storage only holds ciphertext, dev keeps documents on local disk (`backend/media/documents/`, gitignored) and needs no real R2 credentials to run a full mock deal. Only `prod.py` points the `documents` storage alias at S3-compatible storage.
 
+### D15. The browser talks to one origin: Next.js proxies the API
+
+- **Why:** passkeys are bound to one domain, and a session cookie is simplest and safest when the browser never makes a cross-site request. Serving the frontend on `:3000` and calling Django on `:8000` directly works on a desktop, but breaks the moment the app is reached through an HTTPS tunnel or a real domain.
+- **Decision:** Next.js rewrites `/api/*` and `/documents/*` to Django (`BACKEND_INTERNAL_URL`). The browser only ever sees `FRONTEND_ORIGIN`, which is also the passkey origin and the only CSRF-trusted origin. Django reads the real host from `X-Forwarded-Host`.
+- **Tradeoff we accept:** every API call takes one extra local hop through the Next.js server. At portfolio scale that's negligible.
+
+### D16. Accounts: our own User model, passwordless customers
+
+- **Why:** passkeys are primary (D8), so a password would only be a weaker second way in. Django's built-in User also assumes a username, and swapping the user model later is one of Django's hardest migrations.
+- **Decision:** `apps.accounts.User` signs in by email and has a UUID primary key and an encrypted `full_name`. Customers have no usable password: they sign in with a passkey, or with email plus an authenticator app code. Only staff accounts made by `createsuperuser` get a password, for Django admin. v1 has no separate `Role` model: ops staff are `is_staff` accounts, and finer ops permissions use Django's own groups once the ops tools exist (build step 9).
+- **Step-up** (section 8) is a session record per deal, valid 5 minutes, satisfied by a passkey or an authenticator code (`apps/accounts/step_up.py`).
+- **Deferred** (section 18): SMS as a last resort, email ownership checks, and account recovery.
+
 ---
 
 ## 4. Tech stack and reasoning
@@ -512,14 +525,18 @@ rightcar/
 │       │   ├── encryption.py     # Fernet encryption: bytes/str helpers plus EncryptedTextField and EncryptedJSONField (used for names and every stored document, D14)
 │       │   ├── demo.py           # is_demo_mode(): true while any identity, title, or escrow adapter is a mock (rule 14 in section 17)
 │       │   ├── idempotency.py    # run_idempotent(), the retry-safe helper for money actions
+│       │   ├── api.py            # Shared DRF exception handler (service errors to plain-language 4xx) and client_ip()
 │       │   ├── tests/
 │       │   └── models.py         # Base model with UUID primary key and timestamps, plus IdempotencyKey (Django only auto-imports models.py to discover models, so it has to live here even though the logic that uses it lives in idempotency.py)
 │       │
-│       ├── accounts/             # Users, roles, authentication
-│       │   ├── models.py         # User, Role, PasskeyCredential, TOTPDevice
+│       ├── accounts/             # Users and authentication (D16)
+│       │   ├── models.py         # User (email login, passwordless customers), PasskeyCredential, TOTPDevice
 │       │   ├── passkeys.py       # WebAuthn registration and authentication (py_webauthn)
+│       │   ├── totp.py           # Authenticator app codes (pyotp), with replay protection
 │       │   ├── step_up.py        # Step-up auth for money actions (5 minute, per deal)
-│       │   └── api/              # Auth endpoints
+│       │   ├── admin.py          # User admin keyed on email, credentials read-only
+│       │   ├── api/              # /api/auth/: register, sign in, passkeys, TOTP, step-up
+│       │   └── tests/
 │       │
 │       ├── identity/             # Identity verification
 │       │   ├── models.py         # VerificationRequest (stores provider reference and result only)
@@ -666,7 +683,8 @@ rightcar/
 | Change the buyer checklist questions | `backend/apps/mva_guide/interview.py` |
 | Change what the AI knows about a deal | `backend/apps/assistant/context.py` |
 | Change how the AI behaves | `backend/apps/assistant/prompts/` and `guardrails.py` |
-| Change passkey or MFA behavior | `backend/apps/accounts/passkeys.py` and `step_up.py` |
+| Change passkey or MFA behavior | `backend/apps/accounts/passkeys.py`, `totp.py`, and `step_up.py` |
+| Map a new service error to an HTTP status | `_SERVICE_ERRORS` in `backend/apps/core/api.py` |
 | Change notifications or message text | `backend/apps/notifications/` |
 | Add an ops admin tool | `backend/apps/ops/` |
 | Change a deal screen | `frontend/app/deals/[dealId]/` |
@@ -696,6 +714,7 @@ All variables are listed in `.env.example`. Never commit real values.
 | `ALLOWED_HOSTS` | Comma-separated hostnames |
 | `FRONTEND_ORIGIN` | For CORS and passkey relying party origin |
 | `WEBAUTHN_RP_ID` | Passkey relying party ID (the domain) |
+| `AUTH_THROTTLE_RATE` | Rate limit on every endpoint that checks a sign-in code or passkey. Default `20/min` |
 | `BUYER_FEE_CENTS` | Default `9900` |
 | `SELLER_FEE_CENTS` | Default `9900` |
 | `IDENTITY_ADAPTER` | `mock` or `persona` |
@@ -793,6 +812,9 @@ Checkboxes for these items are tracked in `README.md` (so there is one place pro
 - **Persona startup program terms** (unverified).
 - **E-signature consent.** Does the consent each signer gives (`CONSENT_TEXT` in `apps/documents/services.py`, stored verbatim on every `Signature`) satisfy the federal E-SIGN Act and Maryland's electronic transactions law for consumer signatures? In particular, is a separate up-front consent to do business electronically required before the first signature?
 - **Legal names on documents.** The bill of sale and odometer disclosure currently print each party's account name. They should print the legal name returned by the identity provider, which is not stored yet (`DealParty` has no legal-name field). Needed before launch, not before the demo.
+- **Account recovery.** A customer who loses every passkey and their authenticator app has no way back in yet. Needs a recovery flow (probably re-running identity verification) before launch. See D16.
+- **Email ownership.** Registering doesn't prove the person owns the email address. Harmless for the demo, because deals are joined by a signed invite link, but needed before launch.
+- **SMS step-up.** D8 allows SMS as a last resort. Not built, because no SMS adapter exists yet.
 - **Per-state timeout durations.** How long an unresponsive deal sits in each state (`created`, `invited`, and so on) before it auto-expires is not defined anywhere yet. Needed before `apps/deals/tasks.py`'s expiration sweep can be written and scheduled in `config/celery.py`'s `beat_schedule`.
 
 ### Maryland facts to verify with official sources (MVA, Maryland Code)

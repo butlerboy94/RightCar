@@ -8,8 +8,9 @@ class UserFactory(factory.django.DjangoModelFactory):
         model = get_user_model()
         skip_postgeneration_save = True
 
-    username = factory.Sequence(lambda n: f"user{n}")
-    email = factory.LazyAttribute(lambda obj: f"{obj.username}@example.com")
+    # apps.accounts.User has no username, email is the login.
+    email = factory.Sequence(lambda n: f"user{n}@example.com")
+    full_name = factory.Sequence(lambda n: f"Test Person {n}")
 
 
 # A syntactically valid 17-character VIN (a real 2003 Honda Accord's, as

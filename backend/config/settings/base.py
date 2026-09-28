@@ -89,6 +89,10 @@ DATABASES = {
     ),
 }
 
+# Our own user model (apps/accounts/models.py): email login, no
+# usernames, passwordless for customers (CLAUDE.md D8, D16).
+AUTH_USER_MODEL = "accounts.User"
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -117,7 +121,7 @@ CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 
 # --- Django REST Framework ---
-REST_FRAMEWORK = {
+REST_FRAMEWORK: dict[str, Any] = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
@@ -125,6 +129,19 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    # Turns service-layer errors (a guard refusing a transition, a
+    # document that can't be signed yet) into plain-language 4xx
+    # responses instead of 500s, see apps/core/api.py.
+    "EXCEPTION_HANDLER": "apps.core.api.exception_handler",
+    # Scoped throttles on every endpoint that checks a code or a passkey
+    # assertion, so nobody can brute-force a 6-digit code. Endpoints opt
+    # in with throttle_scope = "auth".
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.ScopedRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": env("AUTH_THROTTLE_RATE", default="20/min"),
+    },
 }
 
 # Feeds openapi-typescript -> frontend/lib/api/schema.d.ts via `make types`
@@ -145,6 +162,13 @@ SPECTACULAR_SETTINGS = {
 FRONTEND_ORIGIN = env("FRONTEND_ORIGIN", default="http://localhost:3000")
 CORS_ALLOWED_ORIGINS = [FRONTEND_ORIGIN]
 CORS_ALLOW_CREDENTIALS = True
+# The browser only ever talks to the frontend origin, which proxies /api
+# and /documents to Django (CLAUDE.md D15), so a CSRF-checked request's
+# Origin header is the frontend's, not Django's own host.
+CSRF_TRUSTED_ORIGINS = [FRONTEND_ORIGIN]
+# Behind the Next.js proxy, the Host Django sees would be the internal
+# one (backend:8000). The proxy forwards the real one in X-Forwarded-Host.
+USE_X_FORWARDED_HOST = True
 
 # WebAuthn relying party. WEBAUTHN_RP_ID must be the bare domain (no
 # scheme, no port), see apps/accounts/passkeys.py once it exists.

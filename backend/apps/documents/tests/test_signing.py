@@ -40,7 +40,7 @@ def funded_deal():
         DealRole.SELLER: ("Sam", "Seller"),
     }.items():
         user = deal.parties.get(role=role).user
-        user.first_name, user.last_name = first, last
+        user.full_name = f"{first} {last}"
         user.save()
     return deal
 

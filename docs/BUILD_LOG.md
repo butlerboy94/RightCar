@@ -4,6 +4,17 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-28 (build step 7, phase 7a: accounts)
+
+- Checked for errors before starting: CI green on `64d38fe`, frontend lint and typecheck clean. The three red CI runs for steps 3 to 5 were the `LayoutProps` typecheck failure already fixed in `46a7144`.
+- Planned build step 7 in five phases (7a accounts, 7b deal API, 7c frontend, 7d PWA, 7e two-phone run), each committed separately. Owner decisions: our own User model with the dev database wiped, and an HTTPS tunnel for the two-phone test (passkeys need HTTPS or localhost). See D15 and D16.
+- Built `apps.accounts`: `User` (email login, UUID pk, encrypted `full_name`, customers passwordless), `PasskeyCredential`, `TOTPDevice`, `passkeys.py` (py_webauthn 3.0), `totp.py` (pyotp, with replay protection by time step), `step_up.py` (per deal, 5 minutes), and `/api/auth/` endpoints. Added `apps/core/api.py`, one DRF exception handler that maps service errors to plain-language 4xx responses.
+- Reset the dev database (dropped and recreated the `rightcar` database inside the Postgres container, then `migrate` and `loaddata maryland_v1`). The existing migrations already used `swappable_dependency(AUTH_USER_MODEL)`, so only `accounts/0001_initial.py` was new. Old step 5 smoke-test PDFs in `backend/media/documents/` are now orphaned ciphertext, harmless and gitignored.
+- Gotcha: DRF only enforces CSRF for requests that are already signed in, so register and both sign-in endpoints would have been open to login CSRF. Added `CSRFEnforcedMixin`, with a test.
+- Gotcha: the throttle cache is shared across a test run, so the real `20/min` rate would trip in tests that sign people in. `test.py` raises it, and `test_throttling.py` patches a tiny rate back in to check the throttle is wired up.
+- Gotcha: tests that set `first_name`/`last_name` (the old built-in User's fields) silently stopped affecting printed names. Two tests caught it. They now set `full_name`.
+- Verified: 220 backend tests pass (33 new), `ruff check .` and `mypy .` are clean, and `makemigrations --check` reports no changes.
+
 ## 2026-09-24 (build step 6)
 
 - Researched every Maryland fact before writing any rule code, since CLAUDE.md forbids guessing. Used only official sources (MVA, Maryland General Assembly, eCFR), all listed in `docs/maryland/sources.md`. Findings that changed the design:

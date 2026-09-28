@@ -55,7 +55,7 @@ def test_encrypted_fields_store_only_ciphertext():
 
     deal, _terms = build_deal_at("funded")
     seller = deal.parties.get(role="seller").user
-    seller.first_name, seller.last_name = "Jane", "Seller"
+    seller.full_name = "Jane Seller"
     seller.save()
     deal_services.record_odometer(deal=deal, odometer_reading_miles=42_000)
     run_document_outbox_messages()
