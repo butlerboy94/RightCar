@@ -83,7 +83,9 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000
+      # Next.js proxies /api and /documents to Django (CLAUDE.md D15), and
+      # inside Compose Django is reachable by its service name.
+      BACKEND_INTERNAL_URL: http://backend:8000
     command: pnpm dev
     ports:
       - "3000:3000"

@@ -27,9 +27,7 @@ test:
 	# in docker-compose.yml), which otherwise beats pytest-django's own
 	# ini setting and runs tests against dev settings instead of test.
 	docker compose exec -e DJANGO_SETTINGS_MODULE=config.settings.test backend pytest
-	# No frontend test framework is chosen yet (build step 7). Lint and
-	# the type checker are the closest thing to a frontend test today.
-	cd frontend && pnpm lint && pnpm typecheck
+	cd frontend && pnpm test
 
 lint:
 	docker compose exec backend ruff check .

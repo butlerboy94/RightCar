@@ -1,9 +1,11 @@
 // Root layout for every page. Sets the safe-area padding every mobile
 // screen relies on (see CLAUDE.md section 11) and wraps the app in the
-// shared providers (TanStack Query today, more later).
+// shared providers (TanStack Query, toasts) and the app shell (header,
+// demo banner, the phone-width column).
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { AppShell } from "@/components/app-shell";
 import { Providers } from "./providers";
 
 const geistSans = Geist({
@@ -39,7 +41,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <Providers>{children}</Providers>
+        <Providers>
+          <AppShell>{children}</AppShell>
+        </Providers>
       </body>
     </html>
   );

@@ -29,3 +29,19 @@ export function formatCentsPlain(cents: number): string {
 
   return (cents / 100).toFixed(2);
 }
+
+/**
+ * Parses what a person typed into a dollar field ("24,500", "$24,500.5",
+ * "24500.00") into integer cents, or null if it isn't a valid amount.
+ * Works on the digits as text, never through a float, so "0.29" is 29
+ * cents exactly (CLAUDE.md section 7 rule 1).
+ */
+export function parseDollarsToCents(input: string): number | null {
+  const cleaned = input.trim().replace(/^\$/, "").replaceAll(",", "");
+  const match = /^(\d+)(?:\.(\d{0,2}))?$/.exec(cleaned);
+  if (!match) return null;
+  const dollars = match[1];
+  const cents = (match[2] ?? "").padEnd(2, "0");
+  const total = Number(dollars) * 100 + Number(cents);
+  return Number.isSafeInteger(total) ? total : null;
+}

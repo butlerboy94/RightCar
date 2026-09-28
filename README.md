@@ -166,11 +166,11 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 - [x] **Done when:** a buyer's answers produce the right steps, and every rule has a source (187 tests total, plus a live run against a real closed deal, see `docs/BUILD_LOG.md`)
 
 ### 7. Frontend flows
-- [ ] Auth with passkeys (+ TOTP fallback)
-- [ ] Deal screens (verify, terms, fund, handoff, release)
-- [ ] Responsive dialog pattern (Dialog on desktop, Drawer on mobile)
-- [ ] State-aware polling
-- [ ] Generated API types (`make types`)
+- [ ] Auth with passkeys (+ TOTP fallback) (TOTP verified in the browser end to end; passkeys are unit tested with the cryptography patched, still to verify on a real device)
+- [x] Deal screens (verify, terms, fund, handoff, release)
+- [x] Responsive dialog pattern (Dialog on desktop, Drawer on mobile)
+- [x] State-aware polling
+- [x] Generated API types (`make types`)
 - [ ] PWA setup (manifest, service worker, install prompt)
 - [ ] **Done when:** two people on two phones can complete a mock deal, and each screen updates within a few seconds of the other
 

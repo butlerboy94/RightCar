@@ -4,6 +4,20 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-28 (build step 7, phase 7c: frontend flows)
+
+- Built every screen: landing, register (then passkey or authenticator setup), sign in, security settings, my deals, new deal, join by invite link, the deal overview, the verify, terms, fund, handoff, and release steps, and the titling checklist. The next step on each screen comes from the server's `available_actions`, and the waiting copy is in `lib/deal-progress.ts`. Money actions go through `components/deal/money-action.tsx`, which makes the idempotency key when the drawer opens and handles step-up inline, retrying with the same key.
+- Same-origin proxy (D15): `next.config.ts` rewrites `/api/*/` and `/documents/*/` to `BACKEND_INTERNAL_URL`. Needed `skipTrailingSlashRedirect: true`, because Next 16 otherwise 308s `/api/deals/` to `/api/deals` before the rewrite runs. Replaced `NEXT_PUBLIC_API_URL` with `BACKEND_INTERNAL_URL` and `DEV_ALLOWED_ORIGINS`.
+- Added Vitest (49 tests: money parsing, polling rules, action routing, waiting copy, safe redirects), wired into `make test` and CI. Added `parseDollarsToCents()`, which parses the digits as text, never a float.
+- Verified live in Chrome against the dev stack, the buyer in the browser and the seller driven through the same API by a script with its own session: register with an authenticator app, create a deal (real NHTSA decode, 2003 Honda Accord), invite, join, both identity checks, terms, fund (403 step-up, then step-up, then an automatic retry with the same key, then 200), odometer, the PDFs served through the proxy, signing, handoff, release, and the checklist ($403.00 excise on $6,200, which is 6.5%).
+- Bug (found live): the invite link vanished whenever the creator also had something else to do (verify identity), so they had no link to send. `NextStep` now always shows a pending invite link.
+- Bug (older, found live): `globals.css` had `--font-sans: var(--font-sans)`, which refers to itself, so the app always fell back to a serif font. It now points at `--font-geist-sans`.
+- Bug: the header said "Agreed price" as soon as anyone proposed terms. It now says asking, proposed, or agreed. The step-up prompt offered a passkey to people who only had an authenticator app. It now asks which methods exist first.
+- Error: after 7b, the live release got stuck in `funds_released`. The Celery worker was still running pre-7b code (it doesn't auto-reload, same lesson as step 5), so no `deals.close` message was ever queued. Restarted the worker and queued the close by hand for that one deal. **Restart `celery_worker` after any backend change before a live test.**
+- Gotcha: the frontend container doesn't see file edits. Docker Desktop on Windows doesn't pass file-change events through the bind mount, so Turbopack never recompiles. Run `docker compose restart frontend` after edits. The Next docs advise against polling watchers. Running `pnpm dev` on the host is the other option.
+- Gotcha (browser automation only, not an app bug): the automated Chrome tab counts as hidden (`document.hidden`), so clicks sent as coordinates sometimes didn't land, and TanStack Query pauses polling in background tabs by design. Driving the tab with JavaScript clicks worked. Polling resumes on focus, and `refetchOnWindowFocus` covers the real case.
+- Not verified yet: passkeys in a real browser (Windows Hello prompts can't be driven by the extension), and the two-phone run over a tunnel. Both are in phase 7e.
+
 ## 2026-09-28 (build step 7, phase 7b: deal API)
 
 - Built `/api/deals/` (list, detail, create, and one POST per action), `/api/invites/claim/`, and `/api/deals/<id>/checklist/`. The detail payload includes `available_actions` (`apps/deals/api/actions.py`), so the frontend never re-implements the state machine. It also carries fresh document view links and every computed amount, including a new `DealTerms.seller_proceeds_cents`.

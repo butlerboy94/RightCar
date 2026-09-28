@@ -72,4 +72,5 @@ jobs:
       # (LayoutProps, PageProps) with `next typegen`, which a fresh CI
       # checkout doesn't have yet. See docs/BUILD_LOG.md.
       - run: pnpm typecheck
+      - run: pnpm test
       - run: pnpm build
