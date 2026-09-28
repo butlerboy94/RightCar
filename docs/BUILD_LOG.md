@@ -4,6 +4,12 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-28 (build step 7, phase 7e: phone testing runbook)
+
+- Wrote `docs/runbooks/phone-testing.md`: a Cloudflare quick tunnel to the frontend, the three `.env` values to point at it (`FRONTEND_ORIGIN`, `WEBAUTHN_RP_ID`, `DEV_ALLOWED_ORIGINS`), `--force-recreate` (a plain restart keeps the old environment), the deal script for two phones, and how to put things back.
+- Two caveats in the runbook. The tunnel exposes the dev stack publicly while it runs. And passkeys are bound to the tunnel's hostname, which changes on every quick-tunnel run, so each test account should also have an authenticator app.
+- Build step 7's definition of done (two people on two phones) is the owner's run of that runbook. It isn't checked off in the README until that run passes.
+
 ## 2026-09-28 (build step 7, phase 7d: PWA)
 
 - Checked the current guidance before installing anything, as CLAUDE.md asked. The bundled Next 16 PWA guide says install prompts don't need offline support, and points to Serwist only for full offline caching. A money app shouldn't serve deal screens from a cache, so I wrote a small `public/sw.js` instead: network first for page loads, `offline.html` when the network is down, and `/api` and `/documents` never touched. Served with no-cache and CSP headers from `next.config.ts`, per the guide. Recorded in the section 4 table.

@@ -281,6 +281,8 @@ Then open:
 - **Frontend:** [http://localhost:3000](http://localhost:3000)
 - **Django admin:** [http://localhost:8000/admin](http://localhost:8000/admin)
 
+To try a deal on real phones (passkeys need HTTPS), follow [docs/runbooks/phone-testing.md](./docs/runbooks/phone-testing.md).
+
 ### Commands
 
 | Command | What it does |

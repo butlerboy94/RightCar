@@ -724,6 +724,7 @@ rightcar/
 | Add an environment variable | `.env.example`, settings, and section 14 of this file |
 | Change CI | `.github/workflows/ci.yml` |
 | Change local services | `docker-compose.yml` |
+| Test on real phones (HTTPS tunnel for passkeys) | `docs/runbooks/phone-testing.md` |
 
 ---
 
