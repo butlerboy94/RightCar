@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.payments import ledger
 from apps.payments.fees import get_buyer_fee_cents, get_seller_fee_cents
 
-from .models import Deal, DealParty, DealRole, DealTerms, OdometerStatus
+from .models import Deal, DealEvent, DealParty, DealRole, DealTerms, OdometerStatus
 from .states import DealState
 from .transitions import transition
 
@@ -22,6 +22,14 @@ class DealActionError(Exception):
     they are on it (the seller trying to fund, a second funding attempt).
     The message is safe to show them. Different from GuardError, which is
     the state machine itself refusing a move."""
+
+
+def _require_role(deal: Deal, actor, role: str, message: str) -> DealParty:
+    """The actor's party on this deal, if it has the given role."""
+    party = deal.parties.filter(user=actor).first() if actor is not None else None
+    if party is None or party.role != role:
+        raise DealActionError(message)
+    return party
 
 
 def create_deal(*, creator, role: str, vin: str, asking_price_cents: int) -> Deal:
@@ -35,17 +43,22 @@ def create_deal(*, creator, role: str, vin: str, asking_price_cents: int) -> Dea
 
 def invite_second_party(*, deal: Deal, invited_contact: str, actor=None) -> Deal:
     """Adds the other party as an invited contact and moves the deal to
-    'invited'. CLAUDE.md section 6.3: triggered by the deal creator."""
+    'invited'. CLAUDE.md section 6.3: triggered by the deal creator.
+    Atomic, so a refused transition never leaves a half-invited party
+    behind."""
+    if deal.state != DealState.CREATED or deal.parties.count() != 1:
+        raise DealActionError("The other person has already been invited to this deal.")
     creator_party = deal.parties.get(user_id=deal.created_by_id)
     other_role = DealRole.SELLER if creator_party.role == DealRole.BUYER else DealRole.BUYER
-    DealParty.objects.create(deal=deal, role=other_role, invited_contact=invited_contact)
-    return transition(
-        deal_id=deal.id,
-        to_state=DealState.INVITED,
-        actor=actor,
-        event_type="party_invited",
-        data={"invited_contact": invited_contact},
-    )
+    with db_transaction.atomic():
+        DealParty.objects.create(deal=deal, role=other_role, invited_contact=invited_contact)
+        return transition(
+            deal_id=deal.id,
+            to_state=DealState.INVITED,
+            actor=actor,
+            event_type="party_invited",
+            data={"invited_contact": invited_contact},
+        )
 
 
 def verify_party_identity(*, party: DealParty, actor=None) -> Deal:
@@ -111,7 +124,13 @@ def verify_vehicle(
 
 def propose_terms(*, deal: Deal, price_cents: int, handoff_details: str = "") -> DealTerms:
     """Creates a new, immutable terms version. Fees are locked in now from
-    settings (CLAUDE.md section 7 rule 5), never typed as a literal."""
+    settings (CLAUDE.md section 7 rule 5), never typed as a literal.
+    Proposing a new version replaces the old one, so both parties have
+    to accept again."""
+    if deal.state != DealState.VEHICLE_VERIFIED:
+        raise DealActionError("Terms can be proposed once both of you and the car are verified.")
+    if price_cents <= 0:
+        raise DealActionError("The price has to be more than $0.")
     last = deal.terms_versions.first()  # DealTerms.Meta.ordering is -version
     version = (last.version + 1) if last else 1
     return DealTerms.objects.create(
@@ -124,12 +143,18 @@ def propose_terms(*, deal: Deal, price_cents: int, handoff_details: str = "") ->
     )
 
 
-def accept_terms(*, terms: DealTerms, role: str, actor=None) -> Deal:
+def accept_terms(*, terms: DealTerms, role: str, actor=None, ip_address: str | None = None) -> Deal:
     """Records one party's acceptance of a specific terms version. Moves
     the deal to 'terms_agreed' once both parties accepted the SAME
-    version (a new version created after one accepts starts over), and
-    immediately asks the escrow partner to set up funding, matching
-    CLAUDE.md section 6.3: no separate human trigger for that step."""
+    version (a new version created after one accepts starts over).
+    Funding is a separate step the buyer takes (start_funding), with
+    step-up auth, per CLAUDE.md section 6.3."""
+    deal = terms.deal
+    if deal.state != DealState.VEHICLE_VERIFIED:
+        raise DealActionError("Terms can only be accepted while the deal is open for terms.")
+    latest = deal.terms_versions.first()
+    if latest is None or latest.pk != terms.pk:
+        raise DealActionError("These terms were replaced by a newer version. Please review the latest one.")
     now = timezone.now()
     if role == DealRole.BUYER:
         terms.accepted_by_buyer_at = now
@@ -140,23 +165,52 @@ def accept_terms(*, terms: DealTerms, role: str, actor=None) -> Deal:
     else:
         raise ValueError(f"Unknown role: {role!r}")
 
-    deal = terms.deal
     if terms.accepted_by_buyer_at and terms.accepted_by_seller_at:
-        deal = transition(
+        return transition(
             deal_id=deal.id,
             to_state=DealState.TERMS_AGREED,
             actor=actor,
             event_type="terms_accepted",
             data={"terms_version": terms.version},
+            ip_address=ip_address,
         )
-        # Local import: apps.payments.services imports back into
-        # apps.deals.services (fund_deal), a module-level import here
-        # would be circular.
-        from apps.payments.services import initiate_funding
-
-        initiate_funding(deal=deal, terms=terms)
-        return deal
     return deal
+
+
+def start_funding(*, deal: Deal, actor, ip_address: str | None = None):
+    """The buyer asks the escrow partner to take their funds (CLAUDE.md
+    section 6.3: "Buyer initiated funding with step-up auth"). The caller
+    (the API) has already checked the step-up. Does not transition: the
+    move to 'funded' happens when the escrow webhook confirms the money
+    actually arrived (fund_deal below).
+
+    Refuses a second attempt while one is pending or done, so a double
+    tap can never open two funding transactions, on top of the
+    idempotency key the API also requires (section 5.5)."""
+    # Local imports: apps.payments imports this module back.
+    from apps.payments.models import EscrowTransactionKind
+    from apps.payments.services import initiate_funding
+
+    with db_transaction.atomic():
+        deal = Deal.objects.select_for_update().get(pk=deal.pk)
+        if deal.state != DealState.TERMS_AGREED:
+            raise DealActionError("Funding opens once both of you have agreed to the same terms.")
+        _require_role(deal, actor, DealRole.BUYER, "Only the buyer can fund escrow.")
+        if deal.escrow_transactions.filter(kind=EscrowTransactionKind.FUNDING).exists():
+            raise DealActionError("Funding has already been started for this deal.")
+        terms = deal.terms_versions.first()
+        assert terms is not None, "terms_agreed already guarantees a terms version exists"
+        escrow_transaction = initiate_funding(deal=deal, terms=terms)
+        DealEvent.objects.create(
+            deal=deal,
+            event_type="funding_initiated",
+            actor=actor,
+            from_state=deal.state,
+            to_state=deal.state,
+            data={"amount_cents": escrow_transaction.amount_cents, "terms_version": terms.version},
+            ip_address=ip_address,
+        )
+    return escrow_transaction
 
 
 def fund_deal(*, deal: Deal, funded_amount_cents: int, actor=None) -> Deal:
@@ -240,6 +294,8 @@ def complete_document_signing(*, deal: Deal, actor=None) -> Deal:
 def confirm_handoff(*, deal: Deal, role: str, actor=None) -> Deal:
     """Records one party's handoff confirmation. Moves the deal to
     'handoff_confirmed' once both have confirmed."""
+    if deal.state != DealState.DOCUMENTS_SIGNED:
+        raise DealActionError("The handoff is confirmed after both of you have signed the documents.")
     now = timezone.now()
     if role == DealRole.BUYER:
         deal.buyer_confirmed_handoff_at = now
@@ -257,7 +313,7 @@ def confirm_handoff(*, deal: Deal, role: str, actor=None) -> Deal:
     return deal
 
 
-def approve_release(*, deal: Deal, actor=None) -> Deal:
+def approve_release(*, deal: Deal, actor=None, ip_address: str | None = None) -> Deal:
     """Buyer approves release. Step-up auth enforcement (passkey, 5
     minute window) lands with apps.accounts.step_up in a later build
     step, this only records that approval happened, then immediately
@@ -265,15 +321,35 @@ def approve_release(*, deal: Deal, actor=None) -> Deal:
     itself, confirm_escrow_release() does that once the escrow webhook
     arrives, matching CLAUDE.md section 6.3: 'to funds_released' is
     triggered by the escrow webhook, which always arrives after the
-    buyer's approval in the real flow."""
-    deal.buyer_approved_release_at = timezone.now()
-    deal.save(update_fields=["buyer_approved_release_at", "updated_at"])
+    buyer's approval in the real flow. The API checks the step-up and
+    that the caller is the buyer before calling this. Refuses a second
+    approval, so a double tap can never ask escrow to release twice."""
     # Local import: apps.payments.services imports back into
     # apps.deals.services (confirm_escrow_release), a module-level
     # import here would be circular.
     from apps.payments.services import request_release
 
-    request_release(deal=deal)
+    with db_transaction.atomic():
+        deal = Deal.objects.select_for_update().get(pk=deal.pk)
+        # DISPUTED too: ops can settle a dispute by having the buyer
+        # release after all (CLAUDE.md section 6.2, disputed ->
+        # funds_released). The frontend only offers the button after a
+        # confirmed handoff, see apps/deals/api/actions.py.
+        if deal.state not in (DealState.HANDOFF_CONFIRMED, DealState.DISPUTED):
+            raise DealActionError("Funds can be released once both of you have confirmed the handoff.")
+        if deal.buyer_approved_release_at is not None:
+            raise DealActionError("You've already approved the release.")
+        deal.buyer_approved_release_at = timezone.now()
+        deal.save(update_fields=["buyer_approved_release_at", "updated_at"])
+        DealEvent.objects.create(
+            deal=deal,
+            event_type="release_approved",
+            actor=actor,
+            from_state=deal.state,
+            to_state=deal.state,
+            ip_address=ip_address,
+        )
+        request_release(deal=deal)
     return deal
 
 
@@ -282,11 +358,29 @@ def confirm_escrow_release(*, deal: Deal, actor=None) -> Deal:
     deal to 'funds_released'. Called by apps.payments.services
     .handle_escrow_webhook once the (mock, for now) escrow adapter
     confirms release."""
-    deal.escrow_release_confirmed = True
-    deal.save(update_fields=["escrow_release_confirmed", "updated_at"])
-    return transition(
-        deal_id=deal.id, to_state=DealState.FUNDS_RELEASED, actor=actor, event_type="funds_released"
-    )
+    # Local import: apps.integrations.outbox imports apps.deals.models.
+    from apps.integrations.outbox import enqueue
+
+    with db_transaction.atomic():
+        deal.escrow_release_confirmed = True
+        deal.save(update_fields=["escrow_release_confirmed", "updated_at"])
+        deal = transition(
+            deal_id=deal.id, to_state=DealState.FUNDS_RELEASED, actor=actor, event_type="funds_released"
+        )
+        # CLAUDE.md section 6.3: closing is a system task, nobody presses
+        # a button for it. Queued through the outbox in the same
+        # transaction, so it can't be lost if a worker dies right here.
+        enqueue(deal=deal, kind="deals.close", payload={"deal_id": str(deal.id)})
+    return deal
+
+
+def handle_outbox_close_deal(message) -> None:
+    """OutboxMessage handler for "deals.close". Safe to run twice: a deal
+    that's already closed is left alone."""
+    deal = Deal.objects.get(pk=message.payload["deal_id"])
+    if deal.state == DealState.CLOSED:
+        return
+    close_deal(deal=deal)
 
 
 def close_deal(*, deal: Deal, actor=None) -> Deal:

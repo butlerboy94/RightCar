@@ -155,6 +155,14 @@ SPECTACULAR_SETTINGS = {
     # fetch it unauthenticated. Every other endpoint keeps the default
     # IsAuthenticated from REST_FRAMEWORK above.
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
+    # One stable TypeScript name per choice set, instead of names the
+    # generator derives from whichever field it met first.
+    "ENUM_NAME_OVERRIDES": {
+        "DealRoleEnum": "apps.deals.models.DealRole",
+        "DealStateEnum": "apps.deals.states.DealState",
+        "OdometerStatusEnum": "apps.deals.models.OdometerStatus",
+        "FundingStatusEnum": ["not_started", "pending", "completed"],
+    },
 }
 
 # --- CORS / passkeys: the frontend origin is the one source of truth for

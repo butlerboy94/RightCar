@@ -12,6 +12,7 @@ def _outbox_handlers():
     # Imported lazily, not at module level: these apps import back into
     # apps.integrations (outbox.enqueue, webhooks.ingest), a module-level
     # import here would be circular.
+    from apps.deals.services import handle_outbox_close_deal
     from apps.documents.services import (
         handle_outbox_finalize_documents,
         handle_outbox_generate_handoff_documents,
@@ -32,6 +33,7 @@ def _outbox_handlers():
         "escrow.refund_funds": handle_outbox_escrow_refund,
         "documents.generate_handoff": handle_outbox_generate_handoff_documents,
         "documents.finalize": handle_outbox_finalize_documents,
+        "deals.close": handle_outbox_close_deal,
     }
 
 

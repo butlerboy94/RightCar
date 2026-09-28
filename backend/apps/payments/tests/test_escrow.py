@@ -52,7 +52,7 @@ def test_initiate_funding_reaches_funded():
     assert txn.provider_reference.startswith("mock-escrow-funding-")
 
 
-def test_request_release_reaches_funds_released():
+def test_request_release_reaches_funds_released_then_closes_itself():
     deal, _terms = make_funded_deal()
     deal.state = DealState.HANDOFF_CONFIRMED
     deal.buyer_approved_release_at = "2026-01-01T00:00:00Z"
@@ -61,8 +61,11 @@ def test_request_release_reaches_funds_released():
     request_release(deal=deal)
     drain_outbox()
 
+    # funds_released queues "deals.close" (CLAUDE.md section 6.3: closing
+    # is a system task), which the same drain delivers.
     deal.refresh_from_db()
-    assert deal.state == DealState.FUNDS_RELEASED
+    assert deal.state == DealState.CLOSED
+    assert deal.events.filter(to_state=DealState.FUNDS_RELEASED).exists()
 
 
 def test_request_refund_reaches_refunded():

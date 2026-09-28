@@ -4,6 +4,19 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-28 (build step 7, phase 7b: deal API)
+
+- Built `/api/deals/` (list, detail, create, and one POST per action), `/api/invites/claim/`, and `/api/deals/<id>/checklist/`. The detail payload includes `available_actions` (`apps/deals/api/actions.py`), so the frontend never re-implements the state machine. It also carries fresh document view links and every computed amount, including a new `DealTerms.seller_proceeds_cents`.
+- Behavior fix to match CLAUDE.md section 6.3: accepting terms no longer starts funding by itself. The buyer does that with `start_funding()`, behind step-up plus an idempotency key.
+- Behavior fix: `funds_released -> closed` now happens by itself. `confirm_escrow_release()` queues a `deals.close` outbox message whose handler is safe to run twice.
+- Services now refuse actions out of turn with `DealActionError` (409 with a readable reason): proposing or accepting terms outside `vehicle_verified`, accepting a replaced terms version, confirming handoff before signing, releasing twice, starting a second identity check, inviting twice. Before this, some of these only failed later at a guard, and a few (a second release request) didn't fail at all.
+- Invites are Django-signed tokens naming the invited `DealParty`, valid 7 days, and claimable once (`apps/deals/invites.py`). Delivery is copy and share for now.
+- `drf-spectacular --validate --fail-on-warn` flagged an untyped path id and two enum name collisions. Fixed with a `uuid` path converter (`SimpleRouter(use_regex_path=False)`, which also turns a malformed id into a 404 instead of a 500) and `ENUM_NAME_OVERRIDES`.
+- Error: the checklist endpoint 500'd with `'dict' object has no attribute 'completed_at'`. I had serialized the steps once in `_checklist()` and again in the page serializer. Now the steps are passed as model instances.
+- Gotcha: `spectacular --file /tmp/...` from Git Bash rewrote `/tmp` into a Windows path. Prefix `MSYS_NO_PATHCONV=1`.
+- Ran `make types` (the `openapi-typescript` command directly, `make` isn't on PATH here): `frontend/lib/api/schema.d.ts` is now real.
+- Verified: 253 backend tests pass (a full deal over HTTP with two signed-in clients, plus permission, step-up, idempotency, and invite edges), `ruff`, `mypy`, and `makemigrations --check` are clean, and the schema validates with no warnings.
+
 ## 2026-09-28 (build step 7, phase 7a: accounts)
 
 - Checked for errors before starting: CI green on `64d38fe`, frontend lint and typecheck clean. The three red CI runs for steps 3 to 5 were the `LayoutProps` typecheck failure already fixed in `46a7144`.

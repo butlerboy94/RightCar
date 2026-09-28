@@ -5,8 +5,8 @@
 # real outbox/webhook pipeline, not by calling the deals-level service
 # function directly, only the "who triggers" column's human actions are
 # called explicitly (create, invite, submit ID x2, propose/accept terms
-# x2, record odometer, sign each document x2, confirm handoff x2, approve
-# release, close). Document generation and finalization run through the
+# x2, start funding, record odometer, sign each document x2, confirm
+# handoff x2, approve release). Closing happens by itself. Document generation and finalization run through the
 # outbox like every other background step.
 import pytest
 import responses
@@ -58,10 +58,11 @@ def test_full_deal_created_to_closed_via_mocks_and_simulated_webhooks():
 
     terms = services.propose_terms(deal=deal, price_cents=2_500_000)
     services.accept_terms(terms=terms, role=DealRole.BUYER)
-    services.accept_terms(terms=terms, role=DealRole.SELLER)
-    # The second acceptance auto-triggers escrow funding
-    # (apps.deals.services.accept_terms -> apps.payments.services
-    # .initiate_funding), drain it the same way.
+    deal = services.accept_terms(terms=terms, role=DealRole.SELLER)
+    assert deal.state == DealState.TERMS_AGREED
+    # The buyer starts funding (the API checks their step-up first), and
+    # the mock escrow's simulated webhook lands via the outbox.
+    services.start_funding(deal=deal, actor=buyer)
     drain_outbox()
 
     deal.refresh_from_db()
@@ -89,12 +90,11 @@ def test_full_deal_created_to_closed_via_mocks_and_simulated_webhooks():
     deal = services.confirm_handoff(deal=deal, role=DealRole.SELLER)
     assert deal.state == DealState.HANDOFF_CONFIRMED
 
-    # approve_release auto-triggers apps.payments.services.request_release.
-    services.approve_release(deal=deal)
+    # approve_release auto-triggers apps.payments.services.request_release,
+    # and the escrow webhook's move to funds_released queues the close.
+    services.approve_release(deal=deal, actor=buyer)
     drain_outbox()
 
     deal.refresh_from_db()
-    assert deal.state == DealState.FUNDS_RELEASED
-
-    deal = services.close_deal(deal=deal)
     assert deal.state == DealState.CLOSED
+    assert deal.events.filter(to_state=DealState.FUNDS_RELEASED).exists()

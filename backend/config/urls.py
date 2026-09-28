@@ -23,6 +23,10 @@ urlpatterns = [
     ),
     # /api/auth/, sign-in, passkeys, authenticator codes, step-up.
     path("api/auth/", include("apps.accounts.api.urls")),
+    # /api/deals/ and /api/invites/, the deal workflow.
+    path("api/", include("apps.deals.api.urls")),
+    # /api/deals/<id>/checklist/, the buyer's Maryland titling checklist.
+    path("api/", include("apps.mva_guide.api.urls")),
     # /webhooks/<provider>/, CLAUDE.md section 5.4.
     path("webhooks/", include("apps.integrations.webhooks.urls")),
     # /documents/view/<token>/, CLAUDE.md section 8 and D14.

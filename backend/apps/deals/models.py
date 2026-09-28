@@ -135,6 +135,13 @@ class DealTerms(BaseModel):
         their proceeds at release instead."""
         return self.price_cents + self.buyer_fee_cents
 
+    @property
+    def seller_proceeds_cents(self) -> int:
+        """What the seller receives at release: the price minus their fee
+        (the same amount apps.payments.ledger pays out). Computed here so
+        the frontend never does math on money (CLAUDE.md section 11)."""
+        return self.price_cents - self.seller_fee_cents
+
     def __str__(self) -> str:
         return f"Terms v{self.version} for {self.deal_id}"
 

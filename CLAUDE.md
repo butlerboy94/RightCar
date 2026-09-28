@@ -360,7 +360,7 @@ Note: once funds are in escrow, a deal can no longer be simply "cancelled." It m
 | to `documents_signed` | Second signature | Odometer recorded, both signatures on both documents, document hashes stored |
 | to `handoff_confirmed` | Second confirmation | Both parties confirmed |
 | to `funds_released` | Escrow webhook | Buyer approved release with step-up auth |
-| to `closed` | System task | Ledger transaction balanced, fees posted |
+| to `closed` | System task (`deals.close` outbox message, queued by the move to `funds_released`) | Ledger transaction balanced, fees posted |
 | to `cancelled` | Either party | State is before `funded` |
 | to `expired` | Scheduled task | Timeout for the current state passed |
 | to `disputed` | Either party or ops | State is `funded`, `documents_signed`, or `handoff_confirmed` |
@@ -556,8 +556,9 @@ rightcar/
 │       │   ├── services.py       # Use cases: create deal, invite, accept terms, cancel, etc.
 │       │   ├── tasks.py          # Expiration checks and other scheduled work
 │       │   ├── admin.py          # Read-only event log, safe ops actions that call transition()
-│       │   ├── api/              # serializers.py, views.py, urls.py (not built yet, no frontend needs it before build step 7)
-│       │   └── tests/            # factories.py, builders.py, test_states.py, test_guards.py, test_transitions.py, test_transition_edges.py, test_services.py, test_api.py (later)
+│       │   ├── invites.py        # Signed 7-day invite links, claim_invite()
+│       │   ├── api/              # /api/deals/ and /api/invites/: actions.py (available_actions, what the caller can do now), serializers.py (build_deal_detail), views.py, urls.py
+│       │   └── tests/            # factories.py, builders.py, test_states.py, test_guards.py, test_transitions.py, test_transition_edges.py, test_services.py, test_api.py (a full deal over HTTP)
 │       │
 │       ├── payments/             # Escrow and ledger
 │       │   ├── models.py         # LedgerAccount, LedgerTransaction, LedgerEntry (EscrowTransaction lands in build step 4 with the escrow adapter)
@@ -584,6 +585,7 @@ rightcar/
 │       │   ├── models.py         # RuleSet, FeeRule, Requirement (sourced, effective-dated), ChecklistStep, BuyerChecklist
 │       │   ├── engine.py         # Rules in effect, the conditions language, fee estimates in cents
 │       │   ├── interview.py      # TurboTax-style questions, generate_checklist(), step progress
+│       │   ├── api/              # /api/deals/<id>/checklist/: questions, answers, steps (buyer only)
 │       │   ├── admin.py          # Where rules are maintained, checklists read-only
 │       │   ├── fixtures/
 │       │   │   └── maryland_v1.json  # Rules with sources, quotes, and effective dates (fixed UUIDs, safe to reload)
@@ -664,7 +666,9 @@ rightcar/
 | Add or change a deal state | `backend/apps/deals/states.py`, then everything listed in section 6.4 |
 | Change what a transition requires | `backend/apps/deals/guards.py` plus its tests |
 | Change how state changes are written | `backend/apps/deals/transitions.py` (be very careful) |
-| Add a deal feature (like a new action) | `backend/apps/deals/services.py`, `backend/apps/deals/api/`, then `make types` |
+| Add a deal feature (like a new action) | `backend/apps/deals/services.py`, `backend/apps/deals/api/` (the endpoint, plus `actions.py` so the button appears), then `make types` |
+| Change what a deal looks like to the frontend | `backend/apps/deals/api/serializers.py` (`build_deal_detail`), then `make types` |
+| Change invite links | `backend/apps/deals/invites.py` |
 | Change fee amounts | Settings (`BUYER_FEE_CENTS`, `SELLER_FEE_CENTS`) in `backend/config/settings/base.py` or env vars |
 | Change fee logic | `backend/apps/payments/fees.py` |
 | Record a new kind of money movement | `backend/apps/payments/ledger.py` plus tests that it balances |

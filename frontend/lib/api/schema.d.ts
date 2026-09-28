@@ -3,10 +3,953 @@
  * Do not make direct changes to the file.
  */
 
-export type paths = Record<string, never>;
+export interface paths {
+    "/api/auth/csrf/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Sets the csrftoken cookie. The frontend calls this once on load,
+         *     then echoes the cookie back in the X-CSRFToken header on every POST.
+         */
+        get: operations["auth_csrf_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auth_logout_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/me/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["auth_me_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/passkeys/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["auth_passkeys_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/passkeys/{passkey_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Removes a passkey, unless it's the last way to sign in. */
+        delete: operations["auth_passkeys_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/passkeys/login/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description DRF only checks CSRF for requests that are already signed in. The
+         *     sign-in and register endpoints are called while signed out, and
+         *     without this a hostile page could sign a visitor into an account the
+         *     attacker controls (login CSRF). So these endpoints always check it.
+         */
+        post: operations["auth_passkeys_login_options_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/passkeys/login/verify/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description DRF only checks CSRF for requests that are already signed in. The
+         *     sign-in and register endpoints are called while signed out, and
+         *     without this a hostile page could sign a visitor into an account the
+         *     attacker controls (login CSRF). So these endpoints always check it.
+         */
+        post: operations["auth_passkeys_login_verify_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/passkeys/register/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auth_passkeys_register_options_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/passkeys/register/verify/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auth_passkeys_register_verify_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/register/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Creates an account and signs it in. The frontend then goes straight
+         *     to adding a passkey.
+         *
+         *     If an account with this email exists but never finished setup (no
+         *     passkey, no authenticator, not on any deal), registering again takes
+         *     it over, so someone who closed the tab halfway isn't locked out of
+         *     their own email address forever. An account that finished setup is
+         *     never touched. TODO(verify) before launch: email ownership isn't
+         *     checked yet (CLAUDE.md section 18), which is acceptable for the demo
+         *     because deals are joined by signed invite link, not by email match.
+         */
+        post: operations["auth_register_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/step-up/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auth_step_up_options_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/step-up/verify/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auth_step_up_verify_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/totp/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["auth_totp_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/totp/confirm/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auth_totp_confirm_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/totp/login/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Email plus a current authenticator code. A wrong email and a wrong
+         *     code give the same answer, so this can't be used to find out who has
+         *     an account.
+         */
+        post: operations["auth_totp_login_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/totp/setup/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auth_totp_setup_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Deals the signed-in person is a buyer or seller on. */
+        get: operations["deals_list"];
+        put?: never;
+        /** @description Deals the signed-in person is a buyer or seller on. */
+        post: operations["deals_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{deal_id}/checklist/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["deals_checklist_retrieve"];
+        put: operations["deals_checklist_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{deal_id}/checklist/steps/{step_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["deals_checklist_steps_partial_update"];
+        trace?: never;
+    };
+    "/api/deals/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Deals the signed-in person is a buyer or seller on. */
+        get: operations["deals_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}/accept-terms/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Deals the signed-in person is a buyer or seller on. */
+        post: operations["deals_accept_terms_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}/approve-release/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Deals the signed-in person is a buyer or seller on. */
+        post: operations["deals_approve_release_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Deals the signed-in person is a buyer or seller on. */
+        post: operations["deals_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}/confirm-handoff/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Deals the signed-in person is a buyer or seller on. */
+        post: operations["deals_confirm_handoff_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}/dispute/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Deals the signed-in person is a buyer or seller on. */
+        post: operations["deals_dispute_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}/fund/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Deals the signed-in person is a buyer or seller on. */
+        post: operations["deals_fund_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}/invite/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Deals the signed-in person is a buyer or seller on. */
+        post: operations["deals_invite_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}/propose-terms/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Deals the signed-in person is a buyer or seller on. */
+        post: operations["deals_propose_terms_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}/record-odometer/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Deals the signed-in person is a buyer or seller on. */
+        post: operations["deals_record_odometer_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}/sign-document/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Deals the signed-in person is a buyer or seller on. */
+        post: operations["deals_sign_document_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}/verify-identity/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Starts the (mock, in demo mode) identity check for the caller. */
+        post: operations["deals_verify_identity_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/claim/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description POST /api/invites/claim/: join a deal from an invite link. */
+        post: operations["invites_claim_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: never;
+    schemas: {
+        AcceptTerms: {
+            /**
+             * Format: uuid
+             * @description The exact terms version you reviewed.
+             */
+            terms_id: string;
+        };
+        Answers: {
+            answers: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * @description * `invite` - invite
+         *     * `verify_identity` - verify_identity
+         *     * `propose_terms` - propose_terms
+         *     * `accept_terms` - accept_terms
+         *     * `fund` - fund
+         *     * `record_odometer` - record_odometer
+         *     * `sign_documents` - sign_documents
+         *     * `confirm_handoff` - confirm_handoff
+         *     * `approve_release` - approve_release
+         *     * `start_checklist` - start_checklist
+         *     * `cancel` - cancel
+         *     * `dispute` - dispute
+         * @enum {string}
+         */
+        AvailableActionsEnum: "invite" | "verify_identity" | "propose_terms" | "accept_terms" | "fund" | "record_odometer" | "sign_documents" | "confirm_handoff" | "approve_release" | "start_checklist" | "cancel" | "dispute";
+        Checklist: {
+            /** Format: date-time */
+            generated_at: string;
+            answers: {
+                [key: string]: string;
+            };
+            fee_estimate: components["schemas"]["FeeEstimate"];
+            steps: components["schemas"]["Step"][];
+            progress: components["schemas"]["Progress"];
+        };
+        ChecklistPage: {
+            questions: components["schemas"]["Question"][];
+            checklist: components["schemas"]["Checklist"] | null;
+        };
+        ClaimInvite: {
+            token: string;
+        };
+        ClaimInviteResult: {
+            /** Format: uuid */
+            deal_id: string;
+        };
+        CreateDeal: {
+            /**
+             * @description Which side of the sale you're on.
+             *
+             *     * `buyer` - Buyer
+             *     * `seller` - Seller
+             */
+            role: components["schemas"]["DealRoleEnum"];
+            /** @description 17 characters, no I, O, or Q. */
+            vin: string;
+            asking_price_cents: number;
+        };
+        DealDetail: {
+            /** Format: uuid */
+            id: string;
+            state: components["schemas"]["DealStateEnum"];
+            my_role: components["schemas"]["DealRoleEnum"];
+            is_creator: boolean;
+            is_demo_mode: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            asking_price_cents: number;
+            vehicle: components["schemas"]["Vehicle"];
+            title_check: components["schemas"]["TitleCheck"] | null;
+            parties: components["schemas"]["Party"][];
+            invite_url: string | null;
+            terms: components["schemas"]["Terms"] | null;
+            funding: components["schemas"]["Funding"];
+            odometer: components["schemas"]["Odometer"];
+            documents: components["schemas"]["DocumentSummary"][];
+            consent_text: string;
+            handoff: components["schemas"]["Handoff"];
+            release: components["schemas"]["Release"];
+            available_actions: components["schemas"]["AvailableActionsEnum"][];
+        };
+        /**
+         * @description * `buyer` - Buyer
+         *     * `seller` - Seller
+         * @enum {string}
+         */
+        DealRoleEnum: "buyer" | "seller";
+        /**
+         * @description * `created` - Created
+         *     * `invited` - Invited
+         *     * `parties_verified` - Parties verified
+         *     * `vehicle_verified` - Vehicle verified
+         *     * `terms_agreed` - Terms agreed
+         *     * `funded` - Funded
+         *     * `documents_signed` - Documents signed
+         *     * `handoff_confirmed` - Handoff confirmed
+         *     * `funds_released` - Funds released
+         *     * `closed` - Closed
+         *     * `cancelled` - Cancelled
+         *     * `expired` - Expired
+         *     * `disputed` - Disputed
+         *     * `refunded` - Refunded
+         * @enum {string}
+         */
+        DealStateEnum: "created" | "invited" | "parties_verified" | "vehicle_verified" | "terms_agreed" | "funded" | "documents_signed" | "handoff_confirmed" | "funds_released" | "closed" | "cancelled" | "expired" | "disputed" | "refunded";
+        /** @description One row in the "my deals" list. */
+        DealSummary: {
+            /** Format: uuid */
+            id: string;
+            state: components["schemas"]["DealStateEnum"];
+            my_role: components["schemas"]["DealRoleEnum"];
+            vehicle: components["schemas"]["Vehicle"];
+            price_cents: number;
+            /** Format: date-time */
+            updated_at: string;
+            needs_my_action: boolean;
+        };
+        Dispute: {
+            reason: string;
+        };
+        DocumentSummary: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: string;
+            version: number;
+            status: string;
+            content_sha256: string;
+            view_url: string;
+            signed_view_url: string | null;
+            signed_by_me: boolean;
+            signed_by_other: boolean;
+        };
+        FeeEstimate: {
+            lines: components["schemas"]["FeeLine"][];
+            total_low_cents: number;
+            total_high_cents: number;
+        };
+        /** @description One estimated fee, traced to its rule and official source. */
+        FeeLine: {
+            code: string;
+            name: string;
+            low_cents: number;
+            high_cents: number;
+            included_in_total: boolean;
+            explanation: string;
+            source_url: string;
+            source_title: string;
+            rule_effective_from: string;
+        };
+        Funding: {
+            status: components["schemas"]["FundingStatusEnum"];
+            amount_cents: number | null;
+        };
+        /**
+         * @description * `not_started` - not_started
+         *     * `pending` - pending
+         *     * `completed` - completed
+         * @enum {string}
+         */
+        FundingStatusEnum: "not_started" | "pending" | "completed";
+        Handoff: {
+            buyer_confirmed: boolean;
+            seller_confirmed: boolean;
+        };
+        /**
+         * @description * `not_started` - not_started
+         *     * `pending` - pending
+         *     * `verified` - verified
+         *     * `rejected` - rejected
+         * @enum {string}
+         */
+        IdentityStatusEnum: "not_started" | "pending" | "verified" | "rejected";
+        Invite: {
+            /** @description The other person's email or phone number. */
+            contact: string;
+        };
+        InviteResult: {
+            deal: components["schemas"]["DealDetail"];
+            invite_url: string;
+        };
+        /**
+         * @description * `passkey` - passkey
+         *     * `authenticator` - authenticator
+         * @enum {string}
+         */
+        MethodsEnum: "passkey" | "authenticator";
+        Odometer: {
+            reading_miles: number | null;
+            status: components["schemas"]["OdometerStatusEnum"];
+        };
+        /**
+         * @description * `actual` - Actual mileage
+         *     * `exceeds_mechanical_limits` - Exceeds mechanical limits
+         *     * `not_actual` - Not actual mileage
+         * @enum {string}
+         */
+        OdometerStatusEnum: "actual" | "exceeds_mechanical_limits" | "not_actual";
+        Option: {
+            value: string;
+            label: string;
+        };
+        Party: {
+            role: components["schemas"]["DealRoleEnum"];
+            is_me: boolean;
+            joined: boolean;
+            first_name: string | null;
+            identity_status: components["schemas"]["IdentityStatusEnum"];
+        };
+        Passkey: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly last_used_at: string | null;
+        };
+        PasskeyAssertion: {
+            credential: unknown;
+        };
+        PasskeyRegister: {
+            credential: unknown;
+            /** @default  */
+            name: string;
+        };
+        PatchedStepUpdate: {
+            completed?: boolean;
+        };
+        Progress: {
+            completed: number;
+            total: number;
+        };
+        ProposeTerms: {
+            price_cents: number;
+            /** @default  */
+            handoff_details: string;
+        };
+        Question: {
+            key: string;
+            prompt: string;
+            help_text: string;
+            options: components["schemas"]["Option"][];
+        };
+        RecordOdometer: {
+            reading_miles: number;
+            /** @default actual */
+            status: components["schemas"]["OdometerStatusEnum"];
+        };
+        Register: {
+            /** Format: email */
+            email: string;
+            full_name: string;
+        };
+        Release: {
+            buyer_approved: boolean;
+            escrow_confirmed: boolean;
+        };
+        /**
+         * @description GET /api/auth/me/. user is null when nobody is signed in, so the
+         *     frontend can ask "who am I" without handling a 401.
+         */
+        Session: {
+            user: components["schemas"]["User"] | null;
+            is_demo_mode: boolean;
+        };
+        SignDocument: {
+            /** Format: uuid */
+            document_id: string;
+            typed_name: string;
+            viewed_sha256: string;
+        };
+        Step: {
+            /** Format: uuid */
+            readonly id: string;
+            order: number;
+            title: string;
+            explanation: string;
+            form_number?: string;
+            form_url?: string;
+            optional?: boolean;
+            fees: components["schemas"]["FeeLine"][];
+            /** Format: uri */
+            source_url: string;
+            source_title: string;
+            readonly completed: boolean;
+        };
+        /**
+         * @description Which step-up methods this person can use, plus passkey options
+         *     when they have one.
+         */
+        StepUpOptions: {
+            methods: components["schemas"]["MethodsEnum"][];
+            passkey_options: unknown;
+        };
+        StepUpOptionsRequest: {
+            /** Format: uuid */
+            deal_id: string;
+        };
+        StepUpResult: {
+            /** Format: date-time */
+            valid_until: string;
+        };
+        /**
+         * @description Exactly one of credential (a passkey assertion) or code (from an
+         *     authenticator app).
+         */
+        StepUpVerify: {
+            /** Format: uuid */
+            deal_id: string;
+            credential?: unknown;
+            code?: string;
+        };
+        TOTPCode: {
+            code: string;
+        };
+        TOTPLogin: {
+            /** Format: email */
+            email: string;
+            code: string;
+        };
+        TOTPSetup: {
+            secret: string;
+            otpauth_uri: string;
+        };
+        Terms: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            price_cents: number;
+            buyer_fee_cents: number;
+            seller_fee_cents: number;
+            total_due_from_buyer_cents: number;
+            seller_proceeds_cents: number;
+            handoff_details: string;
+            accepted_by_buyer: boolean;
+            accepted_by_seller: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        TitleCheck: {
+            passed: boolean;
+            has_lien: boolean;
+            maryland_title: boolean;
+        };
+        /**
+         * @description The signed-in person, as the frontend sees them. has_passkey and
+         *     has_authenticator tell it whether sign-in setup is finished: an
+         *     account with neither has no way back in once the session ends.
+         */
+        User: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: email */
+            readonly email: string;
+            readonly full_name: string;
+            readonly is_staff: boolean;
+            readonly has_passkey: boolean;
+            readonly has_authenticator: boolean;
+        };
+        Vehicle: {
+            vin: string;
+            year: number | null;
+            make: string;
+            model: string;
+            decoded: boolean;
+        };
+        /**
+         * @description Options for navigator.credentials.create() or .get(), passed
+         *     straight to @simplewebauthn/browser. Their shape is defined by the
+         *     WebAuthn spec, not by us, so it's typed as an open object.
+         */
+        WebAuthnOptions: {
+            options: unknown;
+        };
+    };
     responses: never;
     parameters: never;
     requestBodies: never;
@@ -14,4 +957,788 @@ export interface components {
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    auth_csrf_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_logout_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_me_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    auth_passkeys_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Passkey"][];
+                };
+            };
+        };
+    };
+    auth_passkeys_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                passkey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_passkeys_login_options_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAuthnOptions"];
+                };
+            };
+        };
+    };
+    auth_passkeys_login_verify_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyAssertion"];
+                "application/x-www-form-urlencoded": components["schemas"]["PasskeyAssertion"];
+                "multipart/form-data": components["schemas"]["PasskeyAssertion"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    auth_passkeys_register_options_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAuthnOptions"];
+                };
+            };
+        };
+    };
+    auth_passkeys_register_verify_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyRegister"];
+                "application/x-www-form-urlencoded": components["schemas"]["PasskeyRegister"];
+                "multipart/form-data": components["schemas"]["PasskeyRegister"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Passkey"];
+                };
+            };
+        };
+    };
+    auth_register_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Register"];
+                "application/x-www-form-urlencoded": components["schemas"]["Register"];
+                "multipart/form-data": components["schemas"]["Register"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    auth_step_up_options_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpOptionsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StepUpOptionsRequest"];
+                "multipart/form-data": components["schemas"]["StepUpOptionsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpOptions"];
+                };
+            };
+        };
+    };
+    auth_step_up_verify_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpVerify"];
+                "application/x-www-form-urlencoded": components["schemas"]["StepUpVerify"];
+                "multipart/form-data": components["schemas"]["StepUpVerify"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpResult"];
+                };
+            };
+        };
+    };
+    auth_totp_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_totp_confirm_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TOTPCode"];
+                "application/x-www-form-urlencoded": components["schemas"]["TOTPCode"];
+                "multipart/form-data": components["schemas"]["TOTPCode"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    auth_totp_login_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TOTPLogin"];
+                "application/x-www-form-urlencoded": components["schemas"]["TOTPLogin"];
+                "multipart/form-data": components["schemas"]["TOTPLogin"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    auth_totp_setup_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TOTPSetup"];
+                };
+            };
+        };
+    };
+    deals_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealSummary"][];
+                };
+            };
+        };
+    };
+    deals_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDeal"];
+                "application/x-www-form-urlencoded": components["schemas"]["CreateDeal"];
+                "multipart/form-data": components["schemas"]["CreateDeal"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+        };
+    };
+    deals_checklist_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistPage"];
+                };
+            };
+        };
+    };
+    deals_checklist_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Answers"];
+                "application/x-www-form-urlencoded": components["schemas"]["Answers"];
+                "multipart/form-data": components["schemas"]["Answers"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistPage"];
+                };
+            };
+        };
+    };
+    deals_checklist_steps_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deal_id: string;
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedStepUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedStepUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedStepUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistPage"];
+                };
+            };
+        };
+    };
+    deals_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+        };
+    };
+    deals_accept_terms_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptTerms"];
+                "application/x-www-form-urlencoded": components["schemas"]["AcceptTerms"];
+                "multipart/form-data": components["schemas"]["AcceptTerms"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+        };
+    };
+    deals_approve_release_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID made when the money drawer opened, reused on every retry (CLAUDE.md section 5.5). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+        };
+    };
+    deals_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+        };
+    };
+    deals_confirm_handoff_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+        };
+    };
+    deals_dispute_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Dispute"];
+                "application/x-www-form-urlencoded": components["schemas"]["Dispute"];
+                "multipart/form-data": components["schemas"]["Dispute"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+        };
+    };
+    deals_fund_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID made when the money drawer opened, reused on every retry (CLAUDE.md section 5.5). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+        };
+    };
+    deals_invite_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Invite"];
+                "application/x-www-form-urlencoded": components["schemas"]["Invite"];
+                "multipart/form-data": components["schemas"]["Invite"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteResult"];
+                };
+            };
+        };
+    };
+    deals_propose_terms_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeTerms"];
+                "application/x-www-form-urlencoded": components["schemas"]["ProposeTerms"];
+                "multipart/form-data": components["schemas"]["ProposeTerms"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+        };
+    };
+    deals_record_odometer_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordOdometer"];
+                "application/x-www-form-urlencoded": components["schemas"]["RecordOdometer"];
+                "multipart/form-data": components["schemas"]["RecordOdometer"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+        };
+    };
+    deals_sign_document_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignDocument"];
+                "application/x-www-form-urlencoded": components["schemas"]["SignDocument"];
+                "multipart/form-data": components["schemas"]["SignDocument"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+        };
+    };
+    deals_verify_identity_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+        };
+    };
+    invites_claim_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimInvite"];
+                "application/x-www-form-urlencoded": components["schemas"]["ClaimInvite"];
+                "multipart/form-data": components["schemas"]["ClaimInvite"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimInviteResult"];
+                };
+            };
+        };
+    };
+}

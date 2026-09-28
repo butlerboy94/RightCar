@@ -15,7 +15,24 @@ from .models import VerificationRequest, VerificationStatus
 def start_verification(*, party: DealParty) -> VerificationRequest:
     """Kicks off identity verification for one party. Represents the
     party submitting their ID. The actual call to the provider happens
-    later, via the outbox, not here."""
+    later, via the outbox, not here.
+
+    Refuses a second check while one is pending or after one was
+    approved, so a double tap never runs (and, with a real provider,
+    pays for) two identity checks."""
+    # Local import: apps.deals.services imports this app's services back
+    # through verify_party_identity's callers.
+    from apps.deals.services import DealActionError
+    from apps.deals.states import DealState
+
+    if party.user_id is None:
+        raise DealActionError("This person hasn't joined the deal yet.")
+    if party.deal.state not in (DealState.CREATED, DealState.INVITED):
+        raise DealActionError("Identity checks happen at the start of the deal.")
+    if party.identity_verified_at is not None:
+        raise DealActionError("Your identity is already verified.")
+    if party.verification_requests.filter(status=VerificationStatus.PENDING).exists():
+        raise DealActionError("Your identity check is already in progress.")
     request = VerificationRequest.objects.create(party=party, provider="mock")
     enqueue(
         deal=party.deal,
