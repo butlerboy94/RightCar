@@ -4,6 +4,11 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-28 (two-phone test, first run)
+
+- The owner ran the two-phone test through the Cloudflare tunnel (docs/runbooks/phone-testing.md), and the whole deal worked. By the owner's call, build step 7 stays unchecked in the README until a second run on 2026-09-29 passes too.
+- Afterwards: stopped the tunnel, restored `.env` from the backup taken before it was edited, and recreated the containers. Confirmed the backend is back on `http://localhost:3000` and `localhost` for passkeys. Accounts made through the tunnel are still in the dev database, but their passkeys only work on the tunnel hostname.
+
 ## 2026-09-28 (backlog: saved invites)
 
 - Owner request for later, recorded under D17: a signed-in person's opened invites are saved to an "Invites" list, and removed when they delete one or when the vehicle is no longer available. Not built.
