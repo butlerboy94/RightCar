@@ -4,6 +4,10 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-28 (product decision)
+
+- Owner decision, recorded as D17: browsing cars never requires an account, and creating an account always requires a passkey. No code change, since v1 has no listings yet. It sets the rule for the future marketplace.
+
 ## 2026-09-28 (build step 7, phase 7e: phone testing runbook)
 
 - Wrote `docs/runbooks/phone-testing.md`: a Cloudflare quick tunnel to the frontend, the three `.env` values to point at it (`FRONTEND_ORIGIN`, `WEBAUTHN_RP_ID`, `DEV_ALLOWED_ORIGINS`), `--force-recreate` (a plain restart keeps the old environment), the deal script for two phones, and how to put things back.

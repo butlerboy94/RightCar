@@ -82,7 +82,7 @@ Buyers and sellers who already found each other anywhere (Facebook Marketplace, 
 - Financing offered through RightCar (v2)
 - Filing title or registration at the MVA on the buyer's behalf (v2, pending legal answer)
 - Pre-purchase inspection scheduling (v2)
-- Dealer listings, dealer subscriptions, or the marketplace (later)
+- Dealer listings, dealer subscriptions, or the marketplace (later, browse without an account, see D17)
 - Leases (later)
 - States other than Maryland (later, one at a time)
 - Native iOS or Android apps (later, if ever)
@@ -190,6 +190,12 @@ This section records every major decision, including the ones we changed. Read i
 - **Decision:** `apps.accounts.User` signs in by email and has a UUID primary key and an encrypted `full_name`. Customers have no usable password: they sign in with a passkey, or with email plus an authenticator app code. Only staff accounts made by `createsuperuser` get a password, for Django admin. v1 has no separate `Role` model: ops staff are `is_staff` accounts, and finer ops permissions use Django's own groups once the ops tools exist (build step 9).
 - **Step-up** (section 8) is a session record per deal, valid 5 minutes, satisfied by a passkey or an authenticator code (`apps/accounts/step_up.py`).
 - **Deferred** (section 18): SMS as a last resort, email ownership checks, and account recovery.
+
+### D17. Browsing never needs an account. Creating one always needs a passkey.
+
+- **Decision (owner):** anyone can browse cars without an account, the way CarGurus and Autotrader work for both private party and dealer listings. An account is optional at any time (to save searches or favorites, say), and creating one always includes setting up a passkey, as D16 already does. An account, and the identity check that comes with a deal, become required only once someone has found a car and wants to move forward on it.
+- **What it means today:** v1 has no listings to browse (D1, section 2), so nothing changes in the current flow. The public landing page and the deal-room model stay as they are.
+- **What it means later:** the marketplace must be built browse-first. Search, results, and listing pages are fully public and never behind sign-in. The account and passkey prompt appears at the moment of commitment (starting a deal or making an offer), and it comes back to the listing the person was on afterwards.
 
 ---
 
