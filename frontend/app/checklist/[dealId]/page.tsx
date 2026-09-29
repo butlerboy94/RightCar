@@ -12,6 +12,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Loading } from "@/components/app-shell";
+import { BackToDeal } from "@/components/deal/deal-screen";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -36,27 +37,34 @@ function Interview({
   questions,
   initial,
   onSubmit,
+  onCancel,
 }: {
   questions: Question[];
   initial: Record<string, string>;
   onSubmit: (answers: Record<string, string>) => Promise<void>;
+  /** Only when changing answers on an existing checklist. */
+  onCancel?: () => void;
 }) {
   const [answers, setAnswers] = useState(initial);
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const question = questions[index];
   const isLast = index === questions.length - 1;
+  // Every question needs an answer before the checklist can be built.
+  const allAnswered = questions.every((q) => Boolean(answers[q.key]));
 
-  async function choose(value: string) {
-    const next = { ...answers, [question.key]: value };
-    setAnswers(next);
-    if (!isLast) {
-      setIndex(index + 1);
-      return;
-    }
+  function choose(value: string) {
+    setAnswers({ ...answers, [question.key]: value });
+    // Each answer moves on to the next question. The last one waits for
+    // an explicit "See my checklist", so finishing is a clear step
+    // rather than something that happens on the last tap.
+    if (!isLast) setIndex(index + 1);
+  }
+
+  async function submit() {
     setBusy(true);
     try {
-      await onSubmit(next);
+      await onSubmit(answers);
     } finally {
       setBusy(false);
     }
@@ -83,9 +91,19 @@ function Interview({
             {option.label}
           </Button>
         ))}
+        {isLast && (
+          <Button size="lg" className="mt-2 h-12" onClick={submit} disabled={busy || !allAnswered}>
+            {busy ? "Building your checklist…" : onCancel ? "Update my checklist" : "See my checklist"}
+          </Button>
+        )}
         {index > 0 && (
           <Button variant="ghost" onClick={() => setIndex(index - 1)} disabled={busy}>
             Back
+          </Button>
+        )}
+        {onCancel && (
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>
+            Cancel, keep my answers
           </Button>
         )}
       </CardContent>
@@ -160,6 +178,7 @@ export default function ChecklistScreen() {
 
   return (
     <>
+      <BackToDeal dealId={dealId} />
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Title and register your car</h1>
         <p className="text-sm text-muted-foreground">
@@ -169,7 +188,12 @@ export default function ChecklistScreen() {
       </div>
 
       {!checklist || editing ? (
-        <Interview questions={data.questions} initial={checklist?.answers ?? {}} onSubmit={submitAnswers} />
+        <Interview
+          questions={data.questions}
+          initial={checklist?.answers ?? {}}
+          onSubmit={submitAnswers}
+          onCancel={checklist ? () => setEditing(false) : undefined}
+        />
       ) : (
         <>
           <Card>
@@ -233,6 +257,12 @@ export default function ChecklistScreen() {
               </li>
             ))}
           </ol>
+          <p className="text-center text-sm text-muted-foreground">
+            Your progress is saved as you check steps off. Come back any time from the deal.
+          </p>
+          <Button asChild variant="secondary" size="lg" className="h-12">
+            <Link href={`/deals/${dealId}`}>Back to the deal</Link>
+          </Button>
         </>
       )}
     </>

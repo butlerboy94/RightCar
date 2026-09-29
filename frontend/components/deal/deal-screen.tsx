@@ -16,6 +16,20 @@ import { useRequireSession } from "@/hooks/use-session";
 import { ApiError } from "@/lib/api/client";
 import type { Deal } from "@/lib/api/deals";
 
+/** The "Back to deal" link at the top of every screen that belongs to a
+ * deal, including ones outside DealScreen (the titling checklist). */
+export function BackToDeal({ dealId }: { dealId: string }) {
+  return (
+    <Link
+      href={`/deals/${dealId}`}
+      className="-mb-2 flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+    >
+      <ChevronLeft className="size-4" aria-hidden />
+      Back to deal
+    </Link>
+  );
+}
+
 export function useDealId(): string {
   const params = useParams<{ dealId: string }>();
   return params.dealId;
@@ -54,15 +68,7 @@ export function DealScreen({ isOverview = false, children }: DealScreenProps) {
 
   return (
     <>
-      {!isOverview && (
-        <Link
-          href={`/deals/${dealId}`}
-          className="-mb-2 flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ChevronLeft className="size-4" aria-hidden />
-          Back to deal
-        </Link>
-      )}
+      {!isOverview && <BackToDeal dealId={dealId} />}
       <DealHeader deal={query.data} />
       {children(query.data, setDeal)}
     </>

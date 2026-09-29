@@ -4,6 +4,12 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-29 (phone test of the assistant, and checklist fixes)
+
+- Started a second tunnel for the owner to try the assistant on a phone. On request, wiped the dev database (`manage.py flush`, then `loaddata maryland_v1` for the 19 Maryland rule records) and deleted `backend/media/documents/deals/`, for a fresh start with no accounts or deals. Afterwards: stopped the tunnel, restored `.env` from the backup, and recreated the containers. `.env` stays on `AI_ADAPTER=anthropic`.
+- Bug (owner, on the phone): the titling checklist had no way back to the deal. It's its own route (`/checklist/[dealId]`), outside `DealScreen`, so it never got the "Back to deal" link. Pulled the link out into `BackToDeal` in `components/deal/deal-screen.tsx` and used it on the checklist, plus a "Back to the deal" button under the steps.
+- Bug (owner): no submit button. The interview saved as soon as the last question was tapped, which didn't read as finishing. The last question now waits for "See my checklist" (or "Update my checklist" when changing answers), and changing answers has "Cancel, keep my answers".
+
 ## 2026-09-29 (build step 8, phase 8d: assistant screen)
 
 - The owner tried the endpoint through the API docs page (`localhost:8000/api/docs/`, signed in on `localhost:3000`, the session cookie is shared across ports) and signed off on building the screen.
