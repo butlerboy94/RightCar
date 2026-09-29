@@ -99,5 +99,10 @@ def test_empty_answer_is_blocked():
     assert not check(reply("   ", [], knows=False), CONTEXT).passed
 
 
+def test_tidy_removes_markdown():
+    assert tidy("## Fees\n**RightCar fee:** $99.00") == "Fees\nRightCar fee: $99.00"
+    assert tidy("- first\n- second") == "- first\n- second"
+
+
 def test_tidy_removes_em_dashes():
     assert tidy("Next \u2014 fund escrow.") == "Next, fund escrow."

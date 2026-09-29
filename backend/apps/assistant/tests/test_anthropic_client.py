@@ -17,7 +17,7 @@ CONTEXT = {"deal": {"state": "funded", "b": 1, "a": 2}}
 
 def fake_response(text=None, stop_reason="end_turn"):
     content = [SimpleNamespace(type="text", text=text)] if text is not None else []
-    usage = SimpleNamespace(input_tokens=10, cache_read_input_tokens=0, output_tokens=5)
+    usage = SimpleNamespace(input_tokens=10, cache_read_input_tokens=0, cache_creation_input_tokens=0, output_tokens=5)
     return SimpleNamespace(
         content=content, stop_reason=stop_reason, usage=usage, model="claude-opus-5-5", _request_id="req_test"
     )
@@ -67,6 +67,9 @@ def test_request_shape(real_client):
     assert sent["output_config"]["effort"] == "medium"
     assert sent["output_config"]["format"]["schema"] == ac.REPLY_SCHEMA
     assert sent["cache_control"] == {"type": "ephemeral"}
+    # A breakpoint right after the context, so every question on the deal
+    # reuses it however the history window moves.
+    assert sent["system"][1]["cache_control"] == {"type": "ephemeral"}
     assert sent["extra_body"] == {"fallbacks": "default"}
     assert sent["extra_headers"] == {"anthropic-beta": ac.FALLBACK_BETA}
 

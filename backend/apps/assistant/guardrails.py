@@ -120,6 +120,11 @@ def check(reply: AssistantReply, context: dict[str, Any]) -> GuardrailResult:
 
 
 def tidy(answer: str) -> str:
-    """House style for UI copy (CLAUDE.md section 17 rule 3): no em
-    dashes, even if the model uses one anyway."""
-    return re.sub(r"\s*\u2014\s*", ", ", answer).strip()
+    """House style for UI copy, even if the model slips: no em dashes
+    (CLAUDE.md section 17 rule 3), and plain text, since the app shows
+    answers as text, so markdown bold and headings would show up as
+    stray asterisks and hashes."""
+    answer = re.sub(r"\s*\u2014\s*", ", ", answer)
+    answer = re.sub(r"\*\*(.+?)\*\*", r"\1", answer)
+    answer = re.sub(r"^#{1,6}\s+", "", answer, flags=re.MULTILINE)
+    return answer.strip()

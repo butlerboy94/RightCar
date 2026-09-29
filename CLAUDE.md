@@ -622,7 +622,7 @@ rightcar/
 │       │   ├── anthropic_client.py  # The real client: structured JSON replies, prompt caching, fallbacks "default", every failure becomes a friendly 503
 │       │   ├── guardrails.py     # Response checks before display: amounts and percentages must be in the context, citations must exist, no "guarantee"
 │       │   ├── services.py       # ask(): context, model, guardrails, answer. Stores nothing, logs why a reply was blocked
-│       │   ├── prompts/          # Versioned system prompts (v1.md). Never edit a used version, add a new one
+│       │   ├── prompts/          # Versioned system prompts (v1.md, v2.md is current). Never edit a used version, add a new one
 │       │   ├── api/              # POST /api/assistant/ (optional deal_id, recent history capped), throttle scope "assistant"
 │       │   └── tests/            # test_context.py, test_guardrails.py, test_api.py, test_anthropic_client.py (offline, no key needed)
 │       │

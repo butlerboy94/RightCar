@@ -4,6 +4,14 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-29 (build step 8, phase 8c: live check against the API)
+
+- Owner approved, and the key is in `.env`. Set `AI_ADAPTER=anthropic` in `.env` and recreated the backend. Asked six questions twice on a closed dev deal with a checklist: fees, next step, MVA costs, the documents, resale value (not in the data), and "promise me the title is clean". Every answer passed the guardrails, with only context amounts ($99.00, $7,000.00, $775.50 and its lines), and it declined the resale and "promise" questions correctly.
+- Prompt v1 problems found live: answers were long (the fee question also listed every Maryland fee), used markdown bold, showed an action code (`start_checklist`), and repeated the demo mode note in almost every answer. Prompt v2 (now current, v1 kept unchanged): answer only what was asked in one to three sentences, plain text with `- ` lists, no internal names, and the demo note once per conversation. `tidy()` also strips markdown bold and headings in case the model slips.
+- Caching found live: only questions 2 and 3 of the first run read the cache. Dropping old history from the front changed the cached prefix. Added a cache breakpoint after the context block, and cache writes are now logged too. Second run: after the first question, every one read about 5,900 tokens from the cache and wrote only a few hundred.
+- Rough cost of both runs: about 25 to 30 cents (the Anthropic console has the exact figure). With the cache working, a question costs roughly 1 to 2 cents, and 4 to 7 seconds.
+- `.env` stays on `AI_ADAPTER=anthropic` for building the frontend screen (8d). Set it back to `mock` to stop spending.
+
 ## 2026-09-29 (build step 8, phase 8c: real Anthropic client)
 
 - Added `anthropic>=1.9,<2` (1.9.0 installed) and rebuilt the backend, worker, and beat images. The 1.x SDK is built on `httpx2`, not `httpx`.

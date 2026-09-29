@@ -5,7 +5,7 @@
 from functools import cache
 from pathlib import Path
 
-CURRENT = "v1"
+CURRENT = "v2"
 
 _DIR = Path(__file__).resolve().parent
 

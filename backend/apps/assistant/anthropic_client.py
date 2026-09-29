@@ -82,7 +82,14 @@ class AnthropicAssistantClient(AssistantClient):
         context_json = json.dumps(context, sort_keys=True, ensure_ascii=False)
         system_blocks: list[TextBlockParam] = [
             {"type": "text", "text": system},
-            {"type": "text", "text": f"Context (JSON, produced by RightCar):\n{context_json}"},
+            {
+                "type": "text",
+                "text": f"Context (JSON, produced by RightCar):\n{context_json}",
+                # A cache breakpoint after the context: every question on
+                # the same deal reuses the prompt and context, even when
+                # the browser's history window has moved on.
+                "cache_control": {"type": "ephemeral"},
+            },
         ]
         output_config: OutputConfigParam = {
             # A settings string, checked by the API (a bad value is a 400).
@@ -95,9 +102,8 @@ class AnthropicAssistantClient(AssistantClient):
                 max_tokens=MAX_TOKENS,
                 system=system_blocks,
                 messages=_messages(history, question),
-                # Caches the request up to its last block, so a follow-up
-                # question on the same deal re-reads the prompt and context
-                # from the cache.
+                # Also caches the conversation so far, so the next
+                # follow-up in the same chat re-reads it from the cache.
                 cache_control={"type": "ephemeral"},
                 output_config=output_config,
                 extra_headers={"anthropic-beta": FALLBACK_BETA},
@@ -127,6 +133,7 @@ class AnthropicAssistantClient(AssistantClient):
                 "stop_reason": response.stop_reason,
                 "input_tokens": response.usage.input_tokens,
                 "cache_read_tokens": response.usage.cache_read_input_tokens,
+                "cache_write_tokens": response.usage.cache_creation_input_tokens,
                 "output_tokens": response.usage.output_tokens,
             },
         )
