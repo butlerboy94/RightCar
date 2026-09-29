@@ -27,6 +27,8 @@ urlpatterns = [
     path("api/", include("apps.deals.api.urls")),
     # /api/deals/<id>/checklist/, the buyer's Maryland titling checklist.
     path("api/", include("apps.mva_guide.api.urls")),
+    # /api/assistant/, the AI assistant (CLAUDE.md section 9).
+    path("api/", include("apps.assistant.api.urls")),
     # /webhooks/<provider>/, CLAUDE.md section 5.4.
     path("webhooks/", include("apps.integrations.webhooks.urls")),
     # /documents/view/<token>/, CLAUDE.md section 8 and D14.

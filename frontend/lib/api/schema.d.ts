@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/assistant/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["assistant_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/csrf/": {
         parameters: {
             query?: never;
@@ -601,10 +617,30 @@ export interface components {
              */
             terms_id: string;
         };
+        Answer: {
+            answer: string;
+            /** @description False when the assistant couldn't answer from RightCar's data. */
+            knows_answer: boolean;
+            cited_sections: string[];
+            /** @description True when the safety checks replaced the model's reply. */
+            blocked: boolean;
+            /** @description True when the answer came from the mock assistant. */
+            simulated: boolean;
+            prompt_version: string;
+        };
         Answers: {
             answers: {
                 [key: string]: string;
             };
+        };
+        Ask: {
+            question: string;
+            /**
+             * Format: uuid
+             * @description The deal to ask about. Leave out for general questions.
+             */
+            deal_id?: string | null;
+            history?: components["schemas"]["Turn"][];
         };
         /**
          * @description * `invite` - invite
@@ -972,6 +1008,16 @@ export interface components {
             has_lien: boolean;
             maryland_title: boolean;
         };
+        Turn: {
+            role: components["schemas"]["TurnRoleEnum"];
+            text: string;
+        };
+        /**
+         * @description * `user` - user
+         *     * `assistant` - assistant
+         * @enum {string}
+         */
+        TurnRoleEnum: "user" | "assistant";
         /**
          * @description The signed-in person, as the frontend sees them. has_passkey and
          *     has_authenticator tell it whether sign-in setup is finished: an
@@ -1011,6 +1057,31 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    assistant_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ask"];
+                "application/x-www-form-urlencoded": components["schemas"]["Ask"];
+                "multipart/form-data": components["schemas"]["Ask"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer"];
+                };
+            };
+        };
+    };
     auth_csrf_retrieve: {
         parameters: {
             query?: never;

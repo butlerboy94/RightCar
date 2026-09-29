@@ -176,9 +176,9 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 
 ### 8. AI assistant
 - [x] Context builder (`context.py`, with our own explanations in `knowledge.py`; no names or contact details are ever sent)
-- [ ] Versioned system prompts
-- [ ] Guardrails (reject invented amounts/rules)
-- [ ] Mock client and real (Anthropic API) client
+- [x] Versioned system prompts (`prompts/v1.md`)
+- [x] Guardrails (reject invented amounts/rules) (amounts and percentages must be in the context, citations must exist, no "guarantee"; tested with deliberately bad mock replies)
+- [ ] Mock client and real (Anthropic API) client (mock done; real client is phase 8c)
 - [ ] **Done when:** the assistant answers only from context and refuses to invent amounts or rules
 
 ### 9. Ops tools

@@ -188,7 +188,7 @@ def _fees(deal: Deal) -> dict[str, Any]:
         "from_agreed_terms": terms is not None,
         "collected": fee_revenue_recognized_for_deal(deal),
         "will_be_charged": deal.state not in no_fee_states,
-        "when_charged": "Only when the deal completes, taken out when escrow releases the money.",
+        "when_charged": "It's charged only when the deal completes, taken out when escrow releases the money.",
     }
 
 

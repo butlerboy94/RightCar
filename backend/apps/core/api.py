@@ -32,6 +32,8 @@ _SERVICE_ERRORS: list[tuple[str, int, str]] = [
     # Access problems.
     ("apps.accounts.step_up.StepUpRequired", status.HTTP_403_FORBIDDEN, "step_up_required"),
     ("apps.documents.storage.DocumentAccessDenied", status.HTTP_403_FORBIDDEN, "forbidden"),
+    # The AI assistant's model couldn't be reached.
+    ("apps.assistant.client.AssistantUnavailable", status.HTTP_503_SERVICE_UNAVAILABLE, "assistant_unavailable"),
     # CLAUDE.md section 5.5: a reused idempotency key with a different body.
     (
         "apps.core.idempotency.IdempotencyConflict",

@@ -27,6 +27,13 @@ FIELD_ENCRYPTION_KEY = FIELD_ENCRYPTION_KEY or "test-only-field-encryption-key" 
 # every test signs someone in. Tests get a rate nobody reaches, and
 # apps/accounts/tests/test_throttling.py checks the throttle itself.
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["auth"] = "10000/min"  # noqa: F405
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["assistant"] = "10000/min"  # noqa: F405
+
+# Tests always use the mock assistant, even when a developer's .env has
+# a real API key in it, so a test run never spends money or needs a
+# network.
+AI_ADAPTER = "mock"
+ANTHROPIC_API_KEY = ""
 
 # Fixed origins, so tests pass the same way whatever a developer's .env
 # says (for example while it points at an HTTPS tunnel for phone testing,

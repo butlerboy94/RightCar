@@ -4,6 +4,16 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-29 (build step 8, phase 8b: guardrails, prompt, mock, endpoint)
+
+- `POST /api/assistant/` with `question`, an optional `deal_id` (a deal you aren't in is a 404), and up to 10 recent turns. Nothing is stored. Throttle scope `assistant` (`AI_THROTTLE_RATE`, default `10/min`). A model outage maps to 503 in `apps/core/api.py`.
+- `prompts/v1.md`: the section 9 rules. Answers come back structured (`answer`, `knows_answer`, `cited_sections`), and every answer records its prompt version.
+- `guardrails.py` blocks a reply that mentions a dollar amount or percentage not in the context (amounts inside `handoff_details` don't count, a person typed them), uses "guarantee" in any form, states facts without citing a section, or cites a missing or empty one. Arithmetic the model does itself is blocked too, even when every input is real, because the sum isn't in the context. Blocked replies are logged with the reasons, never the question. Em dashes are replaced before display.
+- The mock client answers a few common questions from the context (fees, next step, Maryland fees, documents), and tests can script exact replies, which is how the invented-amount and "guarantee" cases are tested end to end.
+- Test settings pin `AI_ADAPTER=mock` and an empty key, so a real key in `.env` can never make a test run spend money.
+- Found live: the mock answered "MVA title and tax fees" with the RightCar fee, because "fee" matched first. Maryland keywords are now checked first.
+- Verified: 302 backend tests, ruff, mypy, schema validates, types regenerated and typecheck clean, and the endpoint answered live against a closed deal in the dev database.
+
 ## 2026-09-29 (build step 8, phase 8a: context builder)
 
 - Plan for step 8: 8a context, 8b guardrails, prompts, mock client and endpoint, 8c real Anthropic client, 8d frontend screen, 8e live check. Defaults chosen: conversations aren't stored on the server (the client sends recent turns), the model is `claude-opus-5-5` from settings, and answers come back as structured JSON with the context sections they cite.

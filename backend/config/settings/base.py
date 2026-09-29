@@ -141,6 +141,9 @@ REST_FRAMEWORK: dict[str, Any] = {
     ],
     "DEFAULT_THROTTLE_RATES": {
         "auth": env("AUTH_THROTTLE_RATE", default="20/min"),
+        # The AI assistant (apps/assistant), where every question costs
+        # money once the real client is on.
+        "assistant": env("AI_THROTTLE_RATE", default="10/min"),
     },
 }
 
@@ -202,6 +205,8 @@ SMS_ADAPTER = env("SMS_ADAPTER", default="console")
 EMAIL_ADAPTER = env("EMAIL_ADAPTER", default="console")
 AI_ADAPTER = env("AI_ADAPTER", default="mock")
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
+# The Claude model the real assistant client uses (apps/assistant/client.py).
+AI_MODEL = env("AI_MODEL", default="claude-opus-5-5")
 
 # --- S3-compatible object storage (Cloudflare R2 for portfolio, AWS S3 at
 # launch), used for encrypted document storage (CLAUDE.md section 8) ---
