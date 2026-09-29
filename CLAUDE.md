@@ -618,12 +618,13 @@ rightcar/
 │       ├── assistant/            # AI explanation layer
 │       │   ├── context.py        # Builds structured context from our own data (roles only, never names or contact details)
 │       │   ├── knowledge.py      # RightCar's own explanations of each state, action, and document (never a law)
-│       │   ├── client.py         # LLM client interface, the mock (scriptable in tests), get_client() (Anthropic API in build step 8c)
+│       │   ├── client.py         # LLM client interface, the mock (scriptable in tests), get_client()
+│       │   ├── anthropic_client.py  # The real client: structured JSON replies, prompt caching, fallbacks "default", every failure becomes a friendly 503
 │       │   ├── guardrails.py     # Response checks before display: amounts and percentages must be in the context, citations must exist, no "guarantee"
 │       │   ├── services.py       # ask(): context, model, guardrails, answer. Stores nothing, logs why a reply was blocked
 │       │   ├── prompts/          # Versioned system prompts (v1.md). Never edit a used version, add a new one
 │       │   ├── api/              # POST /api/assistant/ (optional deal_id, recent history capped), throttle scope "assistant"
-│       │   └── tests/            # test_context.py, test_guardrails.py, test_api.py
+│       │   └── tests/            # test_context.py, test_guardrails.py, test_api.py, test_anthropic_client.py (offline, no key needed)
 │       │
 │       └── ops/                  # Internal tools
 │           ├── admin.py          # Flagged deals, disputes, stuck deals, reconciliation issues
@@ -720,7 +721,8 @@ rightcar/
 | Change the buyer checklist questions | `backend/apps/mva_guide/interview.py` |
 | Change what the AI knows about a deal | `backend/apps/assistant/context.py` |
 | Change how the AI behaves | `backend/apps/assistant/prompts/` and `guardrails.py` |
-| Change the model or the assistant's rate limit | `AI_MODEL` and `AI_THROTTLE_RATE` (settings or env vars) |
+| Change the model, its effort, or the assistant's rate limit | `AI_MODEL`, `AI_EFFORT`, and `AI_THROTTLE_RATE` (settings or env vars) |
+| Change how the assistant calls Claude | `backend/apps/assistant/anthropic_client.py` |
 | Change passkey or MFA behavior | `backend/apps/accounts/passkeys.py`, `totp.py`, and `step_up.py` |
 | Map a new service error to an HTTP status | `_SERVICE_ERRORS` in `backend/apps/core/api.py` |
 | Change notifications or message text | `backend/apps/notifications/` |
@@ -768,6 +770,7 @@ All variables are listed in `.env.example`. Never commit real values.
 | `AI_ADAPTER` | `mock` or `anthropic` |
 | `ANTHROPIC_API_KEY` | Only if `AI_ADAPTER=anthropic` |
 | `AI_MODEL` | The Claude model the real assistant uses. Default `claude-opus-5-5` |
+| `AI_EFFORT` | How much the model thinks before answering (`low` to `max`). Default `medium` |
 | `AI_THROTTLE_RATE` | Questions per person to the assistant, each one costs money with the real client. Default `10/min` |
 | `STORAGE_BUCKET`, `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | S3-compatible storage |
 | `SENTRY_DSN` | Error tracking (empty disables) |

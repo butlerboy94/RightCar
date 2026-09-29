@@ -207,6 +207,10 @@ AI_ADAPTER = env("AI_ADAPTER", default="mock")
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 # The Claude model the real assistant client uses (apps/assistant/client.py).
 AI_MODEL = env("AI_MODEL", default="claude-opus-5-5")
+# How much the model thinks before answering: "low", "medium", "high",
+# "xhigh", or "max". More effort follows the rules more carefully and
+# costs more per question.
+AI_EFFORT = env("AI_EFFORT", default="medium")
 
 # --- S3-compatible object storage (Cloudflare R2 for portfolio, AWS S3 at
 # launch), used for encrypted document storage (CLAUDE.md section 8) ---

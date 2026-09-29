@@ -4,6 +4,14 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-29 (build step 8, phase 8c: real Anthropic client)
+
+- Added `anthropic>=1.9,<2` (1.9.0 installed) and rebuilt the backend, worker, and beat images. The 1.x SDK is built on `httpx2`, not `httpx`.
+- `apps/assistant/anthropic_client.py`, selected by `AI_ADAPTER=anthropic`. The system prompt goes first, then the deal context as JSON with sorted keys, so the same deal produces the same bytes and follow-up questions hit the prompt cache. Replies are forced into the `{answer, knows_answer, cited_sections}` JSON schema with `output_config.format`. `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`) lets Anthropic re-run a safety-declined question on its recommended fallback model. A refusal that survives becomes a polite "can't help". `max_tokens`, unreadable JSON, a bad key, rate limits, 5xx, and network errors all become `AssistantUnavailable` (503), logged with the request id.
+- New setting `AI_EFFORT` (default `medium`, the model's own default). The model is `claude-opus-5-5`.
+- mypy rejected plain dicts for `messages.create()`. Used the SDK's `MessageParam`, `TextBlockParam`, and `OutputConfigParam` instead.
+- 14 offline tests with the HTTP call replaced: the request shape, history cleanup (the API wants the person first and alternating roles), refusal, four kinds of unreadable reply, four kinds of API failure, and a 503 from the endpoint with no key. 316 backend tests, ruff, and mypy clean.
+
 ## 2026-09-29 (build step 8, phase 8b: guardrails, prompt, mock, endpoint)
 
 - `POST /api/assistant/` with `question`, an optional `deal_id` (a deal you aren't in is a 404), and up to 10 recent turns. Nothing is stored. Throttle scope `assistant` (`AI_THROTTLE_RATE`, default `10/min`). A model outage maps to 503 in `apps/core/api.py`.

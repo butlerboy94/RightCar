@@ -1,7 +1,7 @@
 # The assistant's language model client, behind one interface (CLAUDE.md
 # D10): a mock for development, tests, and the demo, and the Anthropic API
-# for real answers. settings.AI_ADAPTER picks one, and services.py only
-# ever calls get_client().
+# for real answers (anthropic_client.py). settings.AI_ADAPTER picks one,
+# and services.py only ever calls get_client().
 #
 # Every client returns the same structured reply: the answer, whether the
 # context actually contained it, and which context sections it used.
@@ -128,4 +128,10 @@ def get_client() -> AssistantClient:
     """The client settings.AI_ADAPTER selects (CLAUDE.md section 5.7)."""
     if settings.AI_ADAPTER == "mock":
         return MockAssistantClient()
+    if settings.AI_ADAPTER == "anthropic":
+        # Imported here so the mock (dev, tests, the demo) never needs the
+        # SDK loaded.
+        from .anthropic_client import AnthropicAssistantClient
+
+        return AnthropicAssistantClient()
     raise ImproperlyConfigured(f"Unknown AI_ADAPTER {settings.AI_ADAPTER!r}.")
