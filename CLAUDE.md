@@ -630,7 +630,7 @@ rightcar/
     ├── package.json
     ├── next.config.ts            # Proxies /api and /documents to Django (D15), allowedDevOrigins for tunnels
     ├── vitest.config.mts         # Unit tests for the pure logic in lib/ and hooks/
-    ├── tests/                    # money, polling, deal UI logic, safe redirects
+    ├── tests/                    # money, polling, deal UI logic, safe redirects, invite links
     ├── tailwind.config.ts        # Design tokens: colors, spacing, typography
     ├── components.json           # shadcn/ui config
     ├── public/
@@ -683,6 +683,7 @@ rightcar/
         ├── deal-states.ts        # State labels, descriptions, and step order for the UI
         ├── deal-actions.ts       # Label and screen for each server-side available action
         ├── deal-progress.ts      # "What is this deal waiting on", in plain words
+        ├── invite-message.ts     # sms: and mailto: links so the creator sends the invite from their own phone (RightCar doesn't send it yet)
         └── navigation.ts         # safeNextPath(): same-site redirects only after sign-in
 ```
 
@@ -854,6 +855,7 @@ Checkboxes for these items are tracked in `README.md` (so there is one place pro
 - **Account recovery.** A customer who loses every passkey and their authenticator app has no way back in yet. Needs a recovery flow (probably re-running identity verification) before launch. See D16.
 - **Email ownership.** Registering doesn't prove the person owns the email address. Harmless for the demo, because deals are joined by a signed invite link, but needed before launch.
 - **SMS step-up.** D8 allows SMS as a last resort. Not built, because no SMS adapter exists yet.
+- **Invite delivery.** RightCar doesn't send invite links itself yet. The creator sends them from their own phone ("Text it" and "Email it" open Messages or Mail with the invite filled in, `frontend/lib/invite-message.ts`). Real sending waits on the SMS and email adapters in `apps/notifications/`.
 - **Per-state timeout durations.** How long an unresponsive deal sits in each state (`created`, `invited`, and so on) before it auto-expires is not defined anywhere yet. Needed before `apps/deals/tasks.py`'s expiration sweep can be written and scheduled in `config/celery.py`'s `beat_schedule`.
 
 ### Maryland facts to verify with official sources (MVA, Maryland Code)

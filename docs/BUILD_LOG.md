@@ -4,6 +4,16 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-29 (two-phone test, second run: passed, build step 7 done)
+
+- Docker Desktop wasn't running. Started it, `docker compose up -d`, a new Cloudflare quick tunnel, and `.env` pointed at it (backed up first). The second two-phone run passed, so the owner signed off on build step 7 and the README items are checked off.
+- Bug (found live): authenticator codes never worked for a new account. The setup screen's effect runs twice under React's development mode, so `totp/setup/` was called twice in the same second. Each call made a new secret, and the QR code shown could belong to the secret the server had already replaced. Not the server clock: container, host, and internet time agreed within a second. Fix in `apps/accounts/totp.py`: while setup is unconfirmed, `setup()` returns the pending secret instead of making a new one, with the user row locked so simultaneous calls agree. Regression test added.
+- Gap (found live): the invite form asked for the other person's email or phone, which made it look like RightCar sends the link. It doesn't yet (notifications adapters aren't built). Owner chose to add "Text it" and "Email it" buttons: the deal payload now carries `invite_contact` (same visibility as `invite_url`), and `frontend/lib/invite-message.ts` builds `sms:` and `mailto:` links that open the person's own Messages or Mail app with the invite written and addressed. The screen now says RightCar doesn't send it. Real sending is still a TODO in `apps/deals/invites.py`.
+- Tip for testing both sides on one device: keep each account in its own browser, private tab, or (iPhone) the home screen app versus Safari, since the session is a per-browser cookie. The "catches up within 3 seconds" check still needs both screens visible, because polling pauses in hidden tabs.
+- `make` isn't on the PATH in Git Bash on this machine. Ran the `types` target's command directly (`pnpm exec openapi-typescript http://localhost:8000/api/schema/ -o lib/api/schema.d.ts`).
+- Verified: 118 deal and account backend tests, frontend typecheck, lint, and 54 Vitest tests clean.
+- Afterwards: stopped the tunnel, restored `.env` from the backup, recreated the containers, and confirmed the backend is back on `http://localhost:3000` and `localhost`.
+
 ## 2026-09-28 (two-phone test, first run)
 
 - The owner ran the two-phone test through the Cloudflare tunnel (docs/runbooks/phone-testing.md), and the whole deal worked. By the owner's call, build step 7 stays unchecked in the README until a second run on 2026-09-29 passes too.

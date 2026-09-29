@@ -166,13 +166,13 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 - [x] **Done when:** a buyer's answers produce the right steps, and every rule has a source (187 tests total, plus a live run against a real closed deal, see `docs/BUILD_LOG.md`)
 
 ### 7. Frontend flows
-- [ ] Auth with passkeys (+ TOTP fallback) (TOTP verified in the browser end to end; passkeys are unit tested with the cryptography patched, still to verify on a real device)
+- [x] Auth with passkeys (+ TOTP fallback) (verified on real phones in the two-phone runs on 2026-09-28 and 2026-09-29)
 - [x] Deal screens (verify, terms, fund, handoff, release)
 - [x] Responsive dialog pattern (Dialog on desktop, Drawer on mobile)
 - [x] State-aware polling
 - [x] Generated API types (`make types`)
-- [ ] PWA setup (manifest, service worker, install prompt) (manifest, icons, and service worker verified in Chrome; the install prompt still needs a check on a real phone)
-- [ ] **Done when:** two people on two phones can complete a mock deal, and each screen updates within a few seconds of the other
+- [x] PWA setup (manifest, service worker, install prompt) (verified in Chrome and on real phones)
+- [x] **Done when:** two people on two phones can complete a mock deal, and each screen updates within a few seconds of the other (passed twice, 2026-09-28 and 2026-09-29, see `docs/BUILD_LOG.md`)
 
 ### 8. AI assistant
 - [ ] Context builder (`context.py`)
