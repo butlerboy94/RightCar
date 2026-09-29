@@ -31,16 +31,24 @@ def setup(*, user: User) -> tuple[str, str]:
     manual entry, and the otpauth:// URI the frontend turns into a QR
     code. Refuses to replace an app that is already confirmed, the
     person has to remove it first, so a stolen session can't silently
-    swap in the attacker's app."""
-    device = TOTPDevice.objects.filter(user=user).first()
-    if device and device.confirmed_at:
-        raise TOTPError("An authenticator app is already set up. Remove it first to set up a new one.")
-    secret = pyotp.random_base32()
-    TOTPDevice.objects.update_or_create(
-        user=user, defaults={"secret": secret, "confirmed_at": None, "last_used_step": None}
-    )
-    uri = pyotp.TOTP(secret).provisioning_uri(name=user.email, issuer_name=ISSUER)
-    return secret, uri
+    swap in the attacker's app.
+
+    While setup is still unconfirmed, calling this again returns the same
+    pending secret instead of making a new one. The setup screen can fire
+    twice (React runs effects twice in development, and people double tap
+    or reload), and a fresh secret each time would leave the phone holding
+    a QR code for a secret the server already threw away."""
+    with transaction.atomic():
+        # Locking the user row serializes two setup calls that arrive at
+        # the same moment, so both see the same pending device.
+        User.objects.select_for_update().get(pk=user.pk)
+        device = TOTPDevice.objects.filter(user=user).first()
+        if device and device.confirmed_at:
+            raise TOTPError("An authenticator app is already set up. Remove it first to set up a new one.")
+        if device is None:
+            device = TOTPDevice.objects.create(user=user, secret=pyotp.random_base32())
+    uri = pyotp.TOTP(device.secret).provisioning_uri(name=user.email, issuer_name=ISSUER)
+    return device.secret, uri
 
 
 def confirm(*, user: User, code: str) -> TOTPDevice:

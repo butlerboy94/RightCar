@@ -253,6 +253,21 @@ def test_authenticator_setup_confirm_and_login():
     assert response.json()["user"]["email"] == user.email
 
 
+def test_repeated_authenticator_setup_keeps_the_same_secret():
+    # Regression (found in the 2026-09-29 phone test): React runs the setup
+    # screen's effect twice in development, so setup was called twice. Each
+    # call made a new secret, the QR code shown didn't match the one saved,
+    # and no code from the app ever worked.
+    user = UserFactory()
+    client = APIClient()
+    client.force_login(user)
+    first = client.post("/api/auth/totp/setup/").json()
+    second = client.post("/api/auth/totp/setup/").json()
+    assert first["secret"] == second["secret"]
+    code = pyotp.TOTP(first["secret"]).now()
+    assert client.post("/api/auth/totp/confirm/", {"code": code}, format="json").status_code == 200
+
+
 def test_authenticator_code_cannot_be_replayed():
     user = UserFactory()
     secret = _add_authenticator(user)
