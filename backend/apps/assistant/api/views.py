@@ -22,17 +22,17 @@ MAX_TURN_CHARS = 4000
 MAX_HISTORY_TURNS = 10
 
 
-class TurnSerializer(serializers.Serializer):
+class AssistantTurnSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=["user", "assistant"])
     text = serializers.CharField(max_length=MAX_TURN_CHARS)
 
 
-class AskSerializer(serializers.Serializer):
+class AssistantQuestionSerializer(serializers.Serializer):
     question = serializers.CharField(max_length=MAX_QUESTION_CHARS)
     deal_id = serializers.UUIDField(
         required=False, allow_null=True, help_text="The deal to ask about. Leave out for general questions."
     )
-    history = TurnSerializer(many=True, required=False, default=list)
+    history = AssistantTurnSerializer(many=True, required=False, default=list)
 
     def validate_history(self, value):
         if len(value) > MAX_HISTORY_TURNS:
@@ -40,7 +40,7 @@ class AskSerializer(serializers.Serializer):
         return value
 
 
-class AnswerSerializer(serializers.Serializer):
+class AssistantAnswerSerializer(serializers.Serializer):
     answer = serializers.CharField()
     knows_answer = serializers.BooleanField(help_text="False when the assistant couldn't answer from RightCar's data.")
     cited_sections = serializers.ListField(child=serializers.CharField())
@@ -52,9 +52,9 @@ class AnswerSerializer(serializers.Serializer):
 class AskView(APIView):
     throttle_scope = "assistant"
 
-    @extend_schema(request=AskSerializer, responses=AnswerSerializer)
+    @extend_schema(request=AssistantQuestionSerializer, responses=AssistantAnswerSerializer)
     def post(self, request):
-        data = AskSerializer(data=request.data)
+        data = AssistantQuestionSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         deal = party = None
         if data.validated_data.get("deal_id"):
@@ -62,4 +62,4 @@ class AskView(APIView):
             party = get_object_or_404(DealParty, deal=deal, user=request.user)
         history = [Turn(role=turn["role"], text=turn["text"]) for turn in data.validated_data["history"]]
         answer = services.ask(question=data.validated_data["question"], history=history, deal=deal, party=party)
-        return Response(AnswerSerializer(answer).data)
+        return Response(AssistantAnswerSerializer(answer).data)

@@ -4,6 +4,15 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-29 (build step 8, phase 8d: assistant screen)
+
+- The owner tried the endpoint through the API docs page (`localhost:8000/api/docs/`, signed in on `localhost:3000`, the session cookie is shared across ports) and signed off on building the screen.
+- `components/assistant/assistant-chat.tsx`: suggested questions that fit the deal's stage and your role, then a chat. Each answer shows what it was based on in plain words ("Based on your fees and the agreed terms"). A simulated answer is labeled, and an "I don't know" or blocked answer is shown muted. A short note says answers come only from RightCar's own information, it can't take actions, and it isn't legal or tax advice. The input stays at the bottom and clears the iPhone home indicator. Enter sends. On an error (including 429 and the 503 from the backend), the question goes back into the box so retrying is one tap.
+- Nothing is saved: the chat lives in the component, and the last 10 messages go back with each question (`lib/assistant.ts`, mirroring the backend cap).
+- Pages: `/deals/<id>/assistant` (an "Ask about this deal" card on the overview) and `/assistant` for general questions (linked from My deals). Removed the now-unused `BuildStepPlaceholder`.
+- Renamed the backend serializers so the generated types are `AssistantQuestion`, `AssistantAnswer`, and `AssistantTurn` instead of the generic `Ask`, `Answer`, and `Turn`.
+- Verified: frontend typecheck, lint, and 58 Vitest tests (5 new), and every page compiles (200 after restarting the frontend container). The screen itself still needs the owner's check in a browser and on a phone.
+
 ## 2026-09-29 (build step 8, phase 8c: live check against the API)
 
 - Owner approved, and the key is in `.env`. Set `AI_ADAPTER=anthropic` in `.env` and recreated the backend. Asked six questions twice on a closed dev deal with a checklist: fees, next step, MVA costs, the documents, resale value (not in the data), and "promise me the title is clean". Every answer passed the guardrails, with only context amounts ($99.00, $7,000.00, $775.50 and its lines), and it declined the resale and "promise" questions correctly.

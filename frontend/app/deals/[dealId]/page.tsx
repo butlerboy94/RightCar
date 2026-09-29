@@ -4,7 +4,9 @@
 // person acts, it changes within seconds.
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { MessageCircleQuestion } from "lucide-react";
 import { toast } from "sonner";
 
 import { DealScreen } from "@/components/deal/deal-screen";
@@ -131,6 +133,22 @@ function StopDeal({ deal, setDeal }: { deal: Deal; setDeal: (deal: Deal) => void
   );
 }
 
+/** The way into this deal's assistant (CLAUDE.md section 9). */
+function AskAboutThisDeal({ deal }: { deal: Deal }) {
+  return (
+    <Link
+      href={`/deals/${deal.id}/assistant`}
+      className="flex items-center gap-3 rounded-lg border p-4 hover:bg-muted"
+    >
+      <MessageCircleQuestion className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="flex flex-col">
+        <span className="text-sm font-medium">Ask about this deal</span>
+        <span className="text-xs text-muted-foreground">Fees, documents, and what happens next, in plain words.</span>
+      </span>
+    </Link>
+  );
+}
+
 export default function DealOverviewPage() {
   return (
     <DealScreen isOverview>
@@ -147,6 +165,7 @@ export default function DealOverviewPage() {
             }
           />
           <InstallPrompt />
+          <AskAboutThisDeal deal={deal} />
           <People deal={deal} />
           <Card size="sm">
             <CardHeader>

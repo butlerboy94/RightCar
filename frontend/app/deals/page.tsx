@@ -55,6 +55,12 @@ export default function DealsPage() {
           ))}
         </ul>
       )}
+      <p className="text-center text-sm text-muted-foreground">
+        Questions about how RightCar works?{" "}
+        <Link href="/assistant" className="underline underline-offset-4">
+          Ask the assistant
+        </Link>
+      </p>
     </>
   );
 }

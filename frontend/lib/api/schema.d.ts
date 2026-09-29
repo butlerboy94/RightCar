@@ -617,7 +617,12 @@ export interface components {
              */
             terms_id: string;
         };
-        Answer: {
+        Answers: {
+            answers: {
+                [key: string]: string;
+            };
+        };
+        AssistantAnswer: {
             answer: string;
             /** @description False when the assistant couldn't answer from RightCar's data. */
             knows_answer: boolean;
@@ -628,20 +633,25 @@ export interface components {
             simulated: boolean;
             prompt_version: string;
         };
-        Answers: {
-            answers: {
-                [key: string]: string;
-            };
-        };
-        Ask: {
+        AssistantQuestion: {
             question: string;
             /**
              * Format: uuid
              * @description The deal to ask about. Leave out for general questions.
              */
             deal_id?: string | null;
-            history?: components["schemas"]["Turn"][];
+            history?: components["schemas"]["AssistantTurn"][];
         };
+        AssistantTurn: {
+            role: components["schemas"]["AssistantTurnRoleEnum"];
+            text: string;
+        };
+        /**
+         * @description * `user` - user
+         *     * `assistant` - assistant
+         * @enum {string}
+         */
+        AssistantTurnRoleEnum: "user" | "assistant";
         /**
          * @description * `invite` - invite
          *     * `verify_identity` - verify_identity
@@ -1008,16 +1018,6 @@ export interface components {
             has_lien: boolean;
             maryland_title: boolean;
         };
-        Turn: {
-            role: components["schemas"]["TurnRoleEnum"];
-            text: string;
-        };
-        /**
-         * @description * `user` - user
-         *     * `assistant` - assistant
-         * @enum {string}
-         */
-        TurnRoleEnum: "user" | "assistant";
         /**
          * @description The signed-in person, as the frontend sees them. has_passkey and
          *     has_authenticator tell it whether sign-in setup is finished: an
@@ -1066,9 +1066,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Ask"];
-                "application/x-www-form-urlencoded": components["schemas"]["Ask"];
-                "multipart/form-data": components["schemas"]["Ask"];
+                "application/json": components["schemas"]["AssistantQuestion"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssistantQuestion"];
+                "multipart/form-data": components["schemas"]["AssistantQuestion"];
             };
         };
         responses: {
@@ -1077,7 +1077,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Answer"];
+                    "application/json": components["schemas"]["AssistantAnswer"];
                 };
             };
         };
