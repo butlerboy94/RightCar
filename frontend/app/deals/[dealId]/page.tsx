@@ -142,7 +142,7 @@ export default function DealOverviewPage() {
               deal.available_actions.includes("invite") ? (
                 <InviteForm deal={deal} onInvited={setDeal} />
               ) : deal.invite_url ? (
-                <InviteLink url={deal.invite_url} />
+                <InviteLink url={deal.invite_url} contact={deal.invite_contact} />
               ) : null
             }
           />

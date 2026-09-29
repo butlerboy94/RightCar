@@ -95,12 +95,17 @@ def test_full_deal_over_the_api():
     invited = _ok(buyer.post(f"/api/deals/{deal_id}/invite/", {"contact": "seller@example.com"}))
     token = invited["invite_url"].split("/join/")[1]
     assert invited["deal"]["state"] == DealState.INVITED
+    # The creator gets back what they typed, to fill in their own texting
+    # or mail app (RightCar doesn't send the link itself yet).
+    assert invited["deal"]["invite_contact"] == "seller@example.com"
 
     # The seller can't see the deal until they claim the link.
     assert seller.get(f"/api/deals/{deal_id}/").status_code == 404
     assert _ok(seller.post("/api/invites/claim/", {"token": token}))["deal_id"] == deal_id
     assert _deal(seller, deal_id)["my_role"] == DealRole.SELLER
     assert _deal(buyer, deal_id)["invite_url"] is None
+    assert _deal(buyer, deal_id)["invite_contact"] is None
+    assert _deal(seller, deal_id)["invite_contact"] is None
 
     # Both verify identity. The second one also verifies the vehicle.
     _ok(buyer.post(f"/api/deals/{deal_id}/verify-identity/"))

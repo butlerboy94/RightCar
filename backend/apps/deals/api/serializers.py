@@ -114,6 +114,10 @@ class DealDetailSerializer(serializers.Serializer):
     # Only for the person who created the deal, only until the other
     # person joins.
     invite_url = serializers.CharField(allow_null=True)
+    # The email or phone number the creator typed when inviting, same
+    # visibility as invite_url. RightCar doesn't send anything to it yet,
+    # the frontend uses it to fill in the creator's own Messages or Mail app.
+    invite_contact = serializers.CharField(allow_null=True)
     terms = TermsSerializer(allow_null=True)
     funding = FundingSerializer()
     odometer = OdometerSerializer()
@@ -250,6 +254,7 @@ def build_deal_detail(deal: Deal, party: DealParty, user) -> dict:
         "title_check": _title_check(deal),
         "parties": [_party(p, party) for p in deal.parties.order_by("role")],
         "invite_url": invite_url(other) if show_invite and other is not None else None,
+        "invite_contact": (other.invited_contact or None) if show_invite and other is not None else None,
         "terms": _terms(deal),
         "funding": _funding(deal),
         "odometer": {"reading_miles": deal.odometer_reading_miles, "status": deal.odometer_status},

@@ -671,6 +671,7 @@ export interface components {
             title_check: components["schemas"]["TitleCheck"] | null;
             parties: components["schemas"]["Party"][];
             invite_url: string | null;
+            invite_contact: string | null;
             terms: components["schemas"]["Terms"] | null;
             funding: components["schemas"]["Funding"];
             odometer: components["schemas"]["Odometer"];
