@@ -179,7 +179,7 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 - [x] Versioned system prompts (`prompts/v1.md`)
 - [x] Guardrails (reject invented amounts/rules) (amounts and percentages must be in the context, citations must exist, no "guarantee"; tested with deliberately bad mock replies)
 - [x] Mock client and real (Anthropic API) client (live check against the API passed, see `docs/BUILD_LOG.md`)
-- [ ] **Done when:** the assistant answers only from context and refuses to invent amounts or rules
+- [x] **Done when:** the assistant answers only from context and refuses to invent amounts or rules (the owner tested it on the API page and on a phone and signed off on 2026-09-29, see `docs/BUILD_LOG.md`)
 
 ### 9. Ops tools
 - [ ] Admin views for flagged / stuck / disputed deals

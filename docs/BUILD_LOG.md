@@ -4,6 +4,11 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-29 (build step 8 done)
+
+- The owner tested the assistant (on the API docs page, then on a phone through the tunnel) and signed off on build step 8, so its "Done when" is checked off in the README. The owner chose to check it off after one day's testing rather than the usual repeat run on a second day.
+- Set `.env` back to `AI_ADAPTER=mock` and recreated the backend (confirmed `get_client()` returns the mock), so questions no longer cost money. Switch it to `anthropic` to use the real assistant again, the key is still in `.env`.
+
 ## 2026-09-29 (phone test of the assistant, and checklist fixes)
 
 - Started a second tunnel for the owner to try the assistant on a phone. On request, wiped the dev database (`manage.py flush`, then `loaddata maryland_v1` for the 19 Maryland rule records) and deleted `backend/media/documents/deals/`, for a fresh start with no accounts or deals. Afterwards: stopped the tunnel, restored `.env` from the backup, and recreated the containers. `.env` stays on `AI_ADAPTER=anthropic`.
