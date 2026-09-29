@@ -1,11 +1,12 @@
 // The small pieces of deal UI logic: which action is "your next step",
 // where it goes, what a waiting screen says, and where sign-in may send
-// someone afterwards.
+// someone afterwards, and the badge a finished deal wears in "My deals".
 import { describe, expect, it } from "vitest";
 
 import type { Deal } from "@/lib/api/deals";
 import { actionHref, DEAL_ACTIONS, primaryAction } from "@/lib/deal-actions";
 import { otherRole, waitingMessage } from "@/lib/deal-progress";
+import { finishedBadge, TERMINAL_STATES } from "@/lib/deal-states";
 import { safeNextPath } from "@/lib/navigation";
 
 describe("primaryAction", () => {
@@ -105,5 +106,17 @@ describe("waitingMessage while signing", () => {
     expect(funded([doc(true, false), doc(true, false)])).toBe("Waiting for the seller to sign.");
     expect(funded([doc(false, false), doc(false, false)])).toBe("Both of you need to sign the documents.");
     expect(funded([doc(true, true), doc(true, true)])).toContain("Finalizing");
+  });
+});
+
+describe("finishedBadge", () => {
+  it("labels every finished deal, and nothing still in progress", () => {
+    expect(finishedBadge("closed")).toBe("Completed");
+    expect(finishedBadge("cancelled")).toBe("Cancelled");
+    expect(finishedBadge("expired")).toBe("Expired");
+    expect(finishedBadge("refunded")).toBe("Refunded");
+    for (const state of TERMINAL_STATES) expect(finishedBadge(state)).not.toBeNull();
+    expect(finishedBadge("funded")).toBeNull();
+    expect(finishedBadge("disputed")).toBeNull();
   });
 });

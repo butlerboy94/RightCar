@@ -189,8 +189,12 @@ def test_full_deal_over_the_api():
     assert page["checklist"]["progress"]["completed"] >= 1 or step["optional"]
     assert seller.get(f"/api/deals/{deal_id}/checklist/").status_code == 404
 
-    # "My deals" lists it for both.
-    assert [row["id"] for row in _ok(buyer.get("/api/deals/"))] == [deal_id]
+    # "My deals" lists it for both, and a finished deal is nobody's turn,
+    # even though the buyer can still open the checklist (found in the
+    # 2026-09-29 phone test: it showed "Your turn").
+    buyer_rows = _ok(buyer.get("/api/deals/"))
+    assert [row["id"] for row in buyer_rows] == [deal_id]
+    assert buyer_rows[0]["needs_my_action"] is False
     assert _ok(seller.get("/api/deals/"))[0]["needs_my_action"] is False
 
 
@@ -264,6 +268,8 @@ def test_actions_out_of_turn_are_409_with_a_readable_reason():
 def test_cancel_before_funding_only():
     deal, _terms, buyer, _seller = _people_on("terms_agreed")
     assert _ok(buyer.post(f"/api/deals/{deal.id}/cancel/"))["state"] == DealState.CANCELLED
+    row = _ok(buyer.get("/api/deals/"))[0]
+    assert row["state"] == DealState.CANCELLED and row["needs_my_action"] is False
 
     funded, _terms, buyer2, _seller2 = _people_on("funded")
     assert buyer2.post(f"/api/deals/{funded.id}/cancel/").status_code == 409

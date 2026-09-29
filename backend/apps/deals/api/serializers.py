@@ -17,7 +17,7 @@ from apps.payments.models import EscrowTransactionKind, EscrowTransactionStatus
 
 from ..invites import invite_url
 from ..models import Deal, DealParty, DealRole, OdometerStatus
-from ..states import DealState
+from ..states import TERMINAL_STATES, DealState
 from .actions import ALL_ACTIONS, available_actions
 
 # --- Output shapes ---
@@ -274,8 +274,12 @@ def build_deal_detail(deal: Deal, party: DealParty, user) -> dict:
 
 def build_deal_summary(deal: Deal, party: DealParty) -> dict:
     terms = deal.terms_versions.first()
-    # Cancel and dispute are always on offer, they aren't "your turn".
+    # Cancel and dispute are always on offer, they aren't "your turn". A
+    # finished deal is never "your turn" either: the buyer's titling
+    # checklist on a closed deal is follow-up work, not a step in the deal.
     actions = [a for a in available_actions(deal, party) if a not in ("cancel", "dispute")]
+    if deal.state in TERMINAL_STATES:
+        actions = []
     return {
         "id": deal.id,
         "state": deal.state,

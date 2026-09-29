@@ -69,3 +69,16 @@ export const TERMINAL_STATES: readonly AnyDealState[] = [
   "expired",
   "refunded",
 ];
+
+/** The one-word badge a finished deal wears in "My deals", in place of
+ * "Your turn". Every terminal state has one. */
+export const FINISHED_BADGES: Record<"closed" | "cancelled" | "expired" | "refunded", string> = {
+  closed: "Completed",
+  cancelled: "Cancelled",
+  expired: "Expired",
+  refunded: "Refunded",
+};
+
+export function finishedBadge(state: AnyDealState): string | null {
+  return (FINISHED_BADGES as Partial<Record<AnyDealState, string>>)[state] ?? null;
+}

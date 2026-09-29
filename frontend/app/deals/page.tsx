@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useRequireSession } from "@/hooks/use-session";
 import { listDeals } from "@/lib/api/deals";
-import { DEAL_STATE_LABELS } from "@/lib/deal-states";
+import { DEAL_STATE_LABELS, finishedBadge } from "@/lib/deal-states";
 import { formatCents } from "@/lib/money";
 
 export default function DealsPage() {
@@ -45,7 +45,11 @@ export default function DealsPage() {
               <Link href={`/deals/${deal.id}`} className="flex flex-col gap-1 rounded-lg border p-4 hover:bg-muted">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium">{vehicleName(deal.vehicle)}</span>
-                  {deal.needs_my_action && <Badge>Your turn</Badge>}
+                  {finishedBadge(deal.state) ? (
+                    <Badge variant="secondary">{finishedBadge(deal.state)}</Badge>
+                  ) : (
+                    deal.needs_my_action && <Badge>Your turn</Badge>
+                  )}
                 </div>
                 <span className="text-sm text-muted-foreground">
                   {DEAL_STATE_LABELS[deal.state]} · {formatCents(deal.price_cents)} · you&apos;re the {deal.my_role}
