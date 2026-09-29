@@ -175,7 +175,7 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 - [x] **Done when:** two people on two phones can complete a mock deal, and each screen updates within a few seconds of the other (passed twice, 2026-09-28 and 2026-09-29, see `docs/BUILD_LOG.md`)
 
 ### 8. AI assistant
-- [ ] Context builder (`context.py`)
+- [x] Context builder (`context.py`, with our own explanations in `knowledge.py`; no names or contact details are ever sent)
 - [ ] Versioned system prompts
 - [ ] Guardrails (reject invented amounts/rules)
 - [ ] Mock client and real (Anthropic API) client

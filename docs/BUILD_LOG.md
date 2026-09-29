@@ -4,6 +4,15 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-09-29 (build step 8, phase 8a: context builder)
+
+- Plan for step 8: 8a context, 8b guardrails, prompts, mock client and endpoint, 8c real Anthropic client, 8d frontend screen, 8e live check. Defaults chosen: conversations aren't stored on the server (the client sends recent turns), the model is `claude-opus-5-5` from settings, and answers come back as structured JSON with the context sections they cite.
+- `apps/assistant/context.py`: named sections (`how_rightcar_works`, `deal`, `vehicle`, `title_check`, `terms`, `fees`, `escrow`, `odometer`, `documents`, and `titling_checklist` for the buyer only). Every amount is `{"cents", "display"}` formatted by `apps.core.money`, so the model copies amounts rather than calculating. Documents are explained from their stored field snapshot, never the PDF (D11).
+- Privacy: no names, emails, phone numbers, or invite contacts go into the context, only roles. It's sent to the AI provider, so it gets the least it needs.
+- `handoff_details` is text typed by a person, so it's listed in `USER_WRITTEN_KEYS`. The guardrails (8b) won't accept an amount that only appears there.
+- `apps/assistant/knowledge.py`: our own descriptions of each state, action, and document, mirroring `frontend/lib/deal-states.ts`. A test fails if a state, action, or document kind has no explanation.
+- 20 tests.
+
 ## 2026-09-29 (two-phone test, second run: passed, build step 7 done)
 
 - Docker Desktop wasn't running. Started it, `docker compose up -d`, a new Cloudflare quick tunnel, and `.env` pointed at it (backed up first). The second two-phone run passed, so the owner signed off on build step 7 and the README items are checked off.

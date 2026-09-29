@@ -382,7 +382,7 @@ Note: once funds are in escrow, a deal can no longer be simply "cancelled." It m
 
 - The allowed transitions live in `apps/deals/states.py`. Guards live in `apps/deals/guards.py`.
 - Every allowed transition needs a test that it works. Every disallowed transition needs a test that it is rejected.
-- Adding a state means updating: `states.py`, `guards.py`, the frontend state labels in `frontend/lib/deal-states.ts`, the polling rules in `frontend/hooks/use-deal.ts`, the AI context in `apps/assistant/context.py`, and section 6 of this file.
+- Adding a state means updating: `states.py`, `guards.py`, the frontend state labels in `frontend/lib/deal-states.ts`, the polling rules in `frontend/hooks/use-deal.ts`, the AI context in `apps/assistant/context.py` and `knowledge.py`, and section 6 of this file.
 
 ---
 
@@ -616,7 +616,8 @@ rightcar/
 │       │   └── adapters/         # sms_mock.py, email_mock.py, twilio.py
 │       │
 │       ├── assistant/            # AI explanation layer
-│       │   ├── context.py        # Builds structured context from our own data
+│       │   ├── context.py        # Builds structured context from our own data (roles only, never names or contact details)
+│       │   ├── knowledge.py      # RightCar's own explanations of each state, action, and document (never a law)
 │       │   ├── client.py         # LLM client (mock or Anthropic API)
 │       │   ├── guardrails.py     # Response checks before display
 │       │   ├── prompts/          # Versioned system prompts
