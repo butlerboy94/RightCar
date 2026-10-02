@@ -1,11 +1,11 @@
-# Read-only event log, plus a couple of safe ops actions that go through
-# transition() (via services.py), never touch deal.state directly
-# (CLAUDE.md section 5.1, section 17 rule 5). Every field on Deal here is
-# read-only for the same reason: the admin form must never be a second,
-# unguarded way to change a deal's facts.
+# Read-only deals, terms, and event log. Every field on Deal here is
+# read-only: the admin form must never be a second, unguarded way to
+# change a deal's facts (CLAUDE.md section 5.1, section 17 rule 5). The
+# ops actions (cancel, expire, dispute, refund, notes) live on the ops
+# queue in apps/ops/admin.py, where each one needs a note and its own
+# permission.
 from django.contrib import admin
 
-from . import services
 from .models import Deal, DealEvent, DealParty, DealTerms
 
 
@@ -41,34 +41,11 @@ class DealAdmin(admin.ModelAdmin):
     search_fields = ["id", "vin"]
     readonly_fields = _all_field_names(Deal)
     inlines = [DealPartyInline, DealEventInline]
-    actions = ["cancel_selected", "mark_expired"]
 
     def has_add_permission(self, request):
         # Deals are created through services.create_deal(), not the admin
         # form, there is no valid "blank" deal to create here.
         return False
-
-    @admin.action(description="Cancel selected deals (only if not yet funded)")
-    def cancel_selected(self, request, queryset):
-        succeeded, failed = 0, 0
-        for deal in queryset:
-            try:
-                services.cancel_deal(deal=deal, actor=request.user)
-                succeeded += 1
-            except Exception:
-                failed += 1
-        self.message_user(request, f"Cancelled {succeeded} deal(s), {failed} could not be cancelled.")
-
-    @admin.action(description="Mark selected deals expired")
-    def mark_expired(self, request, queryset):
-        succeeded, failed = 0, 0
-        for deal in queryset:
-            try:
-                services.expire_deal(deal=deal, actor=request.user)
-                succeeded += 1
-            except Exception:
-                failed += 1
-        self.message_user(request, f"Expired {succeeded} deal(s), {failed} could not be expired.")
 
 
 @admin.register(DealTerms)

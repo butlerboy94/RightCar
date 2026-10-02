@@ -8,6 +8,7 @@
 #
 # Sign convention: a LedgerEntry's amount_cents is positive for a debit,
 # negative for a credit. An account's balance is the sum of its entries.
+from django.conf import settings
 from django.db import models
 
 from apps.core.models import BaseModel
@@ -88,3 +89,41 @@ class EscrowTransaction(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.kind} for {self.deal_id} ({self.status})"
+
+
+class ReconciliationIssueKind(models.TextChoices):
+    LEDGER_UNBALANCED = "ledger_unbalanced", "The ledger as a whole doesn't sum to zero"
+    ESCROW_BALANCE_MISMATCH = "escrow_balance_mismatch", "Escrow balance doesn't match the deal's state"
+    ESCROW_CONFIRMATION_OVERDUE = "escrow_confirmation_overdue", "Escrow hasn't confirmed a request"
+    ESCROW_CONFIRMED_NOT_APPLIED = "escrow_confirmed_not_applied", "Escrow confirmed, but the deal didn't move"
+
+
+class ReconciliationIssue(BaseModel):
+    """Something reconciliation.py found that doesn't add up, for ops to
+    look into (CLAUDE.md section 7 rule 7, docs/runbooks/reconciliation.md).
+    One open issue per deal and kind: finding it again on the next run
+    updates last_seen_at instead of adding a duplicate. Only a person
+    closes an issue, with a note, even if the next run no longer finds
+    it, because a money difference that fixed itself still needs
+    someone to know why."""
+
+    deal = models.ForeignKey(
+        Deal, on_delete=models.PROTECT, related_name="reconciliation_issues", null=True, blank=True
+    )
+    kind = models.CharField(max_length=40, choices=ReconciliationIssueKind.choices)
+    # Plain words for ops, and the numbers behind them (cents, ids).
+    summary = models.TextField()
+    details = models.JSONField(default=dict, blank=True)
+    last_seen_at = models.DateTimeField()
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, related_name="+", null=True, blank=True
+    )
+    resolution_note = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        permissions = [("resolve_reconciliationissue", "Can mark a reconciliation issue resolved")]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()} ({'resolved' if self.resolved_at else 'open'})"

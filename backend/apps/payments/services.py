@@ -35,9 +35,9 @@ def request_release(*, deal: Deal) -> EscrowTransaction:
 
 
 def request_refund(*, deal: Deal) -> EscrowTransaction:
-    """Asks the escrow partner to return funds to the buyer. Called by
-    ops once a dispute resolves that way (apps.ops, build step 9),
-    callable directly for now."""
+    """Asks the escrow partner to return funds to the buyer. Only ops
+    calls this (apps/ops/actions.py refund_buyer), which checks the deal
+    can be refunded first."""
     transaction = EscrowTransaction.objects.create(deal=deal, kind=EscrowTransactionKind.REFUND)
     enqueue(deal=deal, kind="escrow.refund_funds", payload={"escrow_transaction_id": str(transaction.id)})
     return transaction

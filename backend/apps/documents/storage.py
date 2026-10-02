@@ -123,11 +123,12 @@ def read_document_pdf(document: Document, variant: str) -> bytes:
 
 
 def user_can_view_deal_documents(user, deal: Deal) -> bool:
-    """Buyers and sellers see only their own deals' documents, ops staff
-    can see any (CLAUDE.md section 8, role-based access)."""
+    """Buyers and sellers see only their own deals' documents. Staff who
+    may view documents (the "Ops" group, superusers) can see any. Other
+    staff can't (CLAUDE.md section 8: ops staff see only what they need)."""
     if not getattr(user, "is_authenticated", False):
         return False
-    if user.is_staff:
+    if user.is_staff and user.has_perm("documents.view_document"):
         return True
     return deal.parties.filter(user=user).exists()
 

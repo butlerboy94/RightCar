@@ -4,6 +4,7 @@
 import os
 
 from celery import Celery
+from celery.schedules import crontab
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
 
@@ -19,10 +20,16 @@ app.autodiscover_tasks()
 # periodic run is the safety net that picks back up anything a crashed
 # worker left pending (CLAUDE.md section 5.3). The deal expiration sweep
 # lands here too once per-state timeouts are decided (CLAUDE.md section
-# 18), and step 3's reconciliation task once a real escrow partner exists.
+# 18).
 app.conf.beat_schedule = {
     "sweep-outbox": {
         "task": "apps.integrations.tasks.sweep_outbox",
         "schedule": 10.0,  # seconds
+    },
+    # CLAUDE.md section 7 rule 7, docs/runbooks/reconciliation.md. Early
+    # morning (CELERY_TIMEZONE), so ops starts the day with the results.
+    "reconcile-escrow": {
+        "task": "apps.payments.tasks.reconcile_escrow",
+        "schedule": crontab(hour=6, minute=0),
     },
 }

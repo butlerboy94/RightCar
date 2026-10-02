@@ -333,9 +333,12 @@ def approve_release(*, deal: Deal, actor=None, ip_address: str | None = None) ->
         deal = Deal.objects.select_for_update().get(pk=deal.pk)
         # DISPUTED too: ops can settle a dispute by having the buyer
         # release after all (CLAUDE.md section 6.2, disputed ->
-        # funds_released). The frontend only offers the button after a
-        # confirmed handoff, see apps/deals/api/actions.py.
-        if deal.state not in (DealState.HANDOFF_CONFIRMED, DealState.DISPUTED):
+        # funds_released), but only a dispute raised after both
+        # confirmed the handoff. Before that the car never changed
+        # hands, so that dispute can only end in a refund. Same rule as
+        # apps/deals/api/actions.py, which decides when the button shows.
+        handed_over = deal.buyer_confirmed_handoff_at is not None and deal.seller_confirmed_handoff_at is not None
+        if deal.state not in (DealState.HANDOFF_CONFIRMED, DealState.DISPUTED) or not handed_over:
             raise DealActionError("Funds can be released once both of you have confirmed the handoff.")
         if deal.buyer_approved_release_at is not None:
             raise DealActionError("You've already approved the release.")
@@ -399,12 +402,26 @@ def close_deal(*, deal: Deal, actor=None) -> Deal:
     return deal
 
 
-def cancel_deal(*, deal: Deal, actor=None) -> Deal:
-    return transition(deal_id=deal.id, to_state=DealState.CANCELLED, actor=actor, event_type="deal_cancelled")
+def cancel_deal(*, deal: Deal, actor=None, reason: str = "") -> Deal:
+    """reason is optional for a party cancelling, ops always gives one
+    (apps/ops/actions.py), and it's kept on the event."""
+    return transition(
+        deal_id=deal.id,
+        to_state=DealState.CANCELLED,
+        actor=actor,
+        event_type="deal_cancelled",
+        data={"reason": reason} if reason else None,
+    )
 
 
-def expire_deal(*, deal: Deal, actor=None) -> Deal:
-    return transition(deal_id=deal.id, to_state=DealState.EXPIRED, actor=actor, event_type="deal_expired")
+def expire_deal(*, deal: Deal, actor=None, reason: str = "") -> Deal:
+    return transition(
+        deal_id=deal.id,
+        to_state=DealState.EXPIRED,
+        actor=actor,
+        event_type="deal_expired",
+        data={"reason": reason} if reason else None,
+    )
 
 
 def dispute_deal(*, deal: Deal, actor=None, reason: str = "") -> Deal:
@@ -425,8 +442,7 @@ def refund_deal(*, deal: Deal, actor=None) -> Deal:
     section 2: no fee on a refund). Called by apps.payments.services
     .handle_escrow_webhook once the (mock, for now) escrow adapter
     confirms a refund, itself triggered by apps.payments.services
-    .request_refund(), which ops calls (apps.ops, build step 9), callable
-    directly for now."""
+    .request_refund(), which ops calls (apps/ops/actions.py)."""
     deal.escrow_refund_confirmed = True
     deal.save(update_fields=["escrow_refund_confirmed", "updated_at"])
     terms = deal.terms_versions.first()

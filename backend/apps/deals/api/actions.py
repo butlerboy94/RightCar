@@ -107,6 +107,20 @@ def available_actions(deal: Deal, party: DealParty) -> list[str]:
 
     if state == DealState.HANDOFF_CONFIRMED and is_buyer and deal.buyer_approved_release_at is None:
         actions.append(APPROVE_RELEASE)
+    # A dispute raised after both confirmed the handoff can still end with
+    # the buyer releasing after all (CLAUDE.md section 6.2, disputed ->
+    # funds_released), the way ops settles one in the seller's favor
+    # (docs/runbooks/dispute.md). Before the handoff, the car and
+    # documents never changed hands, so a dispute there only ends in a
+    # refund. Ops can never release for the buyer.
+    if (
+        state == DealState.DISPUTED
+        and is_buyer
+        and deal.buyer_approved_release_at is None
+        and deal.buyer_confirmed_handoff_at is not None
+        and deal.seller_confirmed_handoff_at is not None
+    ):
+        actions.append(APPROVE_RELEASE)
 
     if state == DealState.CLOSED and is_buyer:
         actions.append(START_CHECKLIST)

@@ -6,6 +6,7 @@ import time
 from unittest import mock
 
 import pytest
+from django.contrib.auth.models import Group
 from django.core.files.storage import storages
 
 from apps.deals import services as deal_services
@@ -62,8 +63,16 @@ def test_a_hash_mismatch_is_never_served(document):
 # --- Minting links (the permission check) ---
 
 
+def ops_staff():
+    """Staff who may read documents: the "Ops" group (apps/ops). Plain
+    staff can't (CLAUDE.md section 8)."""
+    user = UserFactory(is_staff=True)
+    user.groups.add(Group.objects.get(name="Ops"))
+    return user
+
+
 def test_both_parties_and_staff_can_get_a_link(document):
-    staff = UserFactory(is_staff=True)
+    staff = ops_staff()
     for user in (_party_user(document, DealRole.BUYER), _party_user(document, DealRole.SELLER), staff):
         assert storage.create_view_url(document=document, user=user).startswith("/documents/view/")
 
@@ -152,7 +161,7 @@ def test_tampered_link_is_refused(client, document):
 
 
 def test_access_is_rechecked_when_the_link_is_opened(client, document):
-    staff = UserFactory(is_staff=True)
+    staff = ops_staff()
     url = storage.create_view_url(document=document, user=staff)
     staff.is_staff = False
     staff.save()

@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% load admin_urls %}
+{% comment %}
+The confirmation page every ops action goes through (apps/ops/admin.py,
+confirm_with_note): what it will do, which rows, and a required note.
+Posting it back re-runs the same admin action with "apply" set.
+{% endcomment %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<p><strong>{{ warning }}</strong></p>
+<ul>
+  {% for obj in objects %}<li>{{ obj }}</li>{% endfor %}
+</ul>
+<form method="post">
+  {% csrf_token %}
+  {% for obj in objects %}
+  <input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk }}">
+  {% endfor %}
+  <input type="hidden" name="action" value="{{ action }}">
+  <input type="hidden" name="apply" value="1">
+  {{ form.as_p }}
+  <input type="submit" value="{{ title }}">
+  <a href="{% url opts|admin_urlname:'changelist' %}" class="button cancel-link">Go back</a>
+</form>
+{% endblock %}

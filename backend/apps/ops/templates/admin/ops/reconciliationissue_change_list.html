@@ -1,0 +1,18 @@
+{% extends "admin/change_list.html" %}
+{% comment %}
+The reconciliation issues list, plus a "Run reconciliation now" button
+(apps/ops/admin.py, ReconciliationIssueAdmin.run_now) for anyone who can
+resolve issues. Celery beat also runs it every morning.
+{% endcomment %}
+
+{% block object-tools-items %}
+{% if can_run %}
+<li>
+  <form method="post" action="{% url 'admin:payments_reconciliationissue_run' %}">
+    {% csrf_token %}
+    <button type="submit" class="button">Run reconciliation now</button>
+  </form>
+</li>
+{% endif %}
+{{ block.super }}
+{% endblock %}

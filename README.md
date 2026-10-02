@@ -207,6 +207,8 @@ These require the owner's action, not code. Checked off here as they're resolved
 - [ ] Decide per-state timeout durations for auto-expiring unresponsive deals
 - [ ] Confirm the e-signature consent wording satisfies the E-SIGN Act and Maryland law
 - [ ] Print each party's verified legal name on documents (needs the identity provider's name stored)
+- [ ] Decide the escalation path when a buyer won't release after a dispute and the seller says they're owed (ops can't release for the buyer)
+- [ ] Decide what happens to a deal when a party fails the identity check
 
 **Maryland facts to verify against official sources**
 

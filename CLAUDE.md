@@ -201,6 +201,13 @@ This section records every major decision, including the ones we changed. Read i
   - Invite links expire after 7 days (`apps/deals/invites.py`). A saved invite should outlive the token, so the list stores the deal and party it points to, not the link.
   - The list should show only what the preview shows, and re-check the deal's state each time it's opened.
 
+### D18. Ops can refund the buyer, never pay the seller
+
+- **Decision:** the ops tools (build step 9, `apps/ops/`) can hold a deal (open a dispute), ask escrow to return the buyer's money (refund), cancel or expire an unfunded deal, and add notes. There is no ops action that releases money to the seller. Release always takes the buyer's own tap with step-up auth, because "the customer is in control" (section 1) and a release can't be undone.
+- **What that means for disputes:** a dispute raised after both parties confirmed the handoff can end either way: ops refunds the buyer, or the buyer releases after all (the release button comes back for them, `apps/deals/api/actions.py`). A dispute raised before the handoff can only end in a refund, because the car and documents never changed hands. The state graph has no way back from `disputed` to `funded`, so a pair who still want the sale start a new deal.
+- **Every ops action needs a note**, which lands on the deal's event log with the ops person as the actor, plus Django's admin history. Each action has its own permission, granted by the "Ops" group (D16).
+- **Open:** what happens when a buyer won't release and the seller says they're owed (section 18).
+
 ---
 
 ## 4. Tech stack and reasoning
@@ -371,7 +378,7 @@ Note: once funds are in escrow, a deal can no longer be simply "cancelled." It m
 | to `funded` | Escrow webhook | Buyer initiated funding with step-up auth, amount equals agreed total |
 | to `documents_signed` | Second signature | Odometer recorded, both signatures on both documents, document hashes stored |
 | to `handoff_confirmed` | Second confirmation | Both parties confirmed |
-| to `funds_released` | Escrow webhook | Buyer approved release with step-up auth |
+| to `funds_released` | Escrow webhook | Buyer approved release with step-up auth. From `disputed`, only if both parties had confirmed the handoff (D18) |
 | to `closed` | System task (`deals.close` outbox message, queued by the move to `funds_released`) | Ledger transaction balanced, fees posted |
 | to `cancelled` | Either party | State is before `funded` |
 | to `expired` | Scheduled task | Timeout for the current state passed |
@@ -399,7 +406,7 @@ Note: once funds are in escrow, a deal can no longer be simply "cancelled." It m
    - `escrow_partner_fee` (pending decision in section 18)
 5. **Fee amounts come from settings** (`BUYER_FEE_CENTS`, `SELLER_FEE_CENTS`), read through `apps/payments/fees.py`. Never type `9900` anywhere else.
 6. **The agreed total is locked** in the `DealTerms` version both parties accepted. Funding must match it exactly.
-7. **Reconcile against the escrow partner.** A daily task compares our ledger to the partner's records and flags any difference for ops.
+7. **Reconcile against the escrow partner.** A daily task (`apps/payments/reconciliation.py`) checks the ledger sums to zero, each deal's escrow balance matches its state, and every escrow request was confirmed and applied, and records anything off as a `ReconciliationIssue` for ops (`docs/runbooks/reconciliation.md`). Comparing against the partner's own records waits on a real escrow partner (section 18).
 
 ---
 
@@ -409,7 +416,7 @@ Note: once funds are in escrow, a deal can no longer be simply "cancelled." It m
 - **Never store ID images, SSNs, or full bank details.** The identity provider and escrow partner hold those. We store their reference IDs and results.
 - **Encrypt sensitive fields** we do keep (names, addresses, phone numbers, dates of birth) at the application level, using the helper in `apps/core/encryption.py`.
 - **Documents are private.** Encrypted by the application before they reach object storage, accessed only through signed links that expire in 15 minutes, generated per request after a permission check, bound to the user they were issued to, and re-checked when opened. Every read re-verifies the document's SHA-256 before serving it. See D14 and `apps/documents/storage.py`.
-- **Role-based access.** Buyers and sellers see only their own deals. Ops staff see only what they need. Every admin action is logged.
+- **Role-based access.** Buyers and sellers see only their own deals. Ops staff see only what they need: the "Ops" group (`apps/ops/migrations/0002_ops_group.py`) reads deals, money, documents, and integrations, and takes the ops actions, but edits nothing and can't see accounts. Staff outside it can't open documents. Every admin action is logged, on the deal's event log and in Django's admin history.
 - **Consent log.** Every consent (terms of service, identity check, e-signature, data sharing) is a `DealEvent` with a timestamp and IP address.
 - **Webhook signatures are always verified.** Unsigned or invalid webhooks are rejected and logged.
 - **Secrets live in environment variables**, never in the repo. `.env` is gitignored. `.env.example` lists every variable with fake values.
@@ -514,7 +521,7 @@ rightcar/
 │   ├── BUILD_LOG.md               # Dated log of changes and errors, updated every session (section 20)
 │   ├── maryland/
 │   │   └── sources.md            # Official sources for every Maryland rule and fee
-│   ├── runbooks/                 # Step-by-step guides for ops (stuck deal, dispute, failed webhook)
+│   ├── runbooks/                 # Ops guides, start at README.md: stuck-deal, dispute, failed-integration, flagged-vehicle, reconciliation, plus phone-testing
 │   └── security/                 # Written security program, incident response plan
 │
 ├── backend/
@@ -571,16 +578,17 @@ rightcar/
 │       │   ├── admin.py          # Read-only event log, safe ops actions that call transition()
 │       │   ├── invites.py        # Signed 7-day invite links, invite_preview() (works signed out, D17), claim_invite()
 │       │   ├── api/              # /api/deals/ and /api/invites/: actions.py (available_actions, what the caller can do now), serializers.py (build_deal_detail), views.py, urls.py
-│       │   └── tests/            # factories.py, builders.py, test_states.py, test_guards.py, test_transitions.py, test_transition_edges.py, test_services.py, test_api.py (a full deal over HTTP)
+│       │   └── tests/            # factories.py, builders.py, test_states.py, test_guards.py, test_transitions.py, test_transition_edges.py, test_services.py, test_api.py (a full deal over HTTP), test_dispute_release.py
 │       │
 │       ├── payments/             # Escrow and ledger
-│       │   ├── models.py         # LedgerAccount, LedgerTransaction, LedgerEntry (EscrowTransaction lands in build step 4 with the escrow adapter)
+│       │   ├── models.py         # LedgerAccount, LedgerTransaction, LedgerEntry, EscrowTransaction, ReconciliationIssue
 │       │   ├── fees.py           # Fee calculation, reads settings only
 │       │   ├── ledger.py         # Post balanced transactions, balance checks, the deal-lifecycle postings (funded, closed, refunded)
 │       │   ├── admin.py          # Read-only ledger browser for ops
-│       │   ├── reconciliation.py # Daily comparison with escrow partner records (build step 4+, needs the escrow adapter first)
-│       │   ├── adapters/         # escrow_base.py, escrow_mock.py (build step 4)
-│       │   └── tests/            # test_ledger.py, test_fees.py
+│       │   ├── reconciliation.py # Daily checks that our money records agree, flags ReconciliationIssue rows (partner comparison waits on a real partner)
+│       │   ├── tasks.py          # reconcile_escrow, run daily by Celery beat
+│       │   ├── adapters/         # escrow_base.py, escrow_mock.py
+│       │   └── tests/            # test_ledger.py, test_fees.py, test_escrow.py, test_reconciliation.py
 │       │
 │       ├── documents/            # Bill of sale, odometer disclosure, signatures
 │       │   ├── models.py         # Document (versioned, content hash, encrypted field snapshot), Signature (append-only, with audit data)
@@ -608,6 +616,7 @@ rightcar/
 │       │   ├── models.py         # OutboxMessage, InboundWebhook
 │       │   ├── outbox.py         # enqueue() used inside transition()
 │       │   ├── tasks.py          # Outbox sender and webhook processor
+│       │   ├── admin.py          # Read-only, plus retry a failed outbox message and re-run a failed webhook
 │       │   └── webhooks/         # Signature verification and endpoints per provider
 │       │
 │       ├── notifications/        # SMS, email, in-app messages
@@ -626,9 +635,14 @@ rightcar/
 │       │   ├── api/              # POST /api/assistant/ (optional deal_id, recent history capped), throttle scope "assistant"
 │       │   └── tests/            # test_context.py, test_guardrails.py, test_api.py, test_anthropic_client.py (offline, no key needed)
 │       │
-│       └── ops/                  # Internal tools
-│           ├── admin.py          # Flagged deals, disputes, stuck deals, reconciliation issues
-│           └── actions.py        # Safe admin actions (always through transition())
+│       └── ops/                  # Internal tools (build step 9, D18)
+│           ├── models.py         # OpsDeal, a proxy of Deal that carries the ops action permissions
+│           ├── attention.py      # Why a deal needs a person: the queues and the reasons shown, one source for both
+│           ├── actions.py        # The only things ops can do: note, dispute, refund, cancel, expire (always through transition(), each needs a note)
+│           ├── admin.py          # The ops queue, its deal page, the confirm-with-a-note page, reconciliation issues and "Run reconciliation now"
+│           ├── templates/admin/ops/  # confirm_action.html, reconciliationissue_change_list.html
+│           ├── migrations/       # 0002_ops_group.py creates the "Ops" group and its permissions
+│           └── tests/            # test_actions.py, test_attention.py, test_admin.py (pages render, permissions hold)
 │
 └── frontend/
     ├── package.json
@@ -714,7 +728,11 @@ rightcar/
 | Swap the identity provider | `backend/apps/identity/adapters/`, select it in settings |
 | Change the title check provider | `backend/apps/vehicles/adapters/` |
 | Add or fix a webhook | `backend/apps/integrations/webhooks/` and `backend/apps/integrations/tasks.py` |
-| Debug a stuck deal | Django Admin, deal event log, outbox messages, `docs/runbooks/` |
+| Debug a stuck deal | The ops queue (`/admin/ops/opsdeal/`), then `docs/runbooks/README.md` |
+| Change what puts a deal in the ops queue | `backend/apps/ops/attention.py` plus `test_attention.py` |
+| Add or change an ops action | `backend/apps/ops/actions.py` (the rules), `admin.py` (the button), a permission on `OpsDeal` plus the "Ops" group, and its runbook |
+| Change what reconciliation checks | `backend/apps/payments/reconciliation.py` and `docs/runbooks/reconciliation.md` |
+| Give someone ops access | `docs/runbooks/README.md` (staff, "Ops" group, not superuser) |
 | Change the bill of sale or odometer form | `backend/apps/documents/templates/documents/` |
 | Change how PDFs are generated | `backend/apps/documents/render.py` |
 | Change the signing rules or consent text | `backend/apps/documents/services.py` (`sign_document()`, `CONSENT_TEXT`) |
@@ -870,7 +888,9 @@ Checkboxes for these items are tracked in `README.md` (so there is one place pro
 - **Email ownership.** Registering doesn't prove the person owns the email address. Harmless for the demo, because deals are joined by a signed invite link, but needed before launch.
 - **SMS step-up.** D8 allows SMS as a last resort. Not built, because no SMS adapter exists yet.
 - **Invite delivery.** RightCar doesn't send invite links itself yet. The creator sends them from their own phone ("Text it" and "Email it" open Messages or Mail with the invite filled in, `frontend/lib/invite-message.ts`). Real sending waits on the SMS and email adapters in `apps/notifications/`.
-- **Per-state timeout durations.** How long an unresponsive deal sits in each state (`created`, `invited`, and so on) before it auto-expires is not defined anywhere yet. Needed before `apps/deals/tasks.py`'s expiration sweep can be written and scheduled in `config/celery.py`'s `beat_schedule`.
+- **Per-state timeout durations.** How long an unresponsive deal sits in each state (`created`, `invited`, and so on) before it auto-expires is not defined anywhere yet. Needed before `apps/deals/tasks.py`'s expiration sweep can be written and scheduled in `config/celery.py`'s `beat_schedule`. Until then, ops sees deals with no progress in 3 days (`apps/ops/attention.py`) and expires them by hand.
+- **Disputes the buyer won't release.** When a dispute after the handoff ends with the buyer refusing to release and the seller saying they're owed, RightCar can't decide it or release for the buyer (D18). What's the escalation path: the escrow partner's own dispute process, mediation, something in the terms of service? Ask the attorney and the escrow partner.
+- **Rejected identity check.** What happens to a deal when a party fails identity verification isn't decided (a TODO in `apps/identity/services.py`), so it has no ops runbook yet.
 
 ### Maryland facts to verify with official sources (MVA, Maryland Code)
 

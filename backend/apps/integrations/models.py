@@ -33,6 +33,7 @@ class OutboxMessage(BaseModel):
 
     class Meta:
         ordering = ["created_at"]
+        permissions = [("retry_outboxmessage", "Can retry a failed outbox message")]
 
     def __str__(self) -> str:
         return f"{self.kind} ({self.status})"
@@ -52,6 +53,7 @@ class InboundWebhook(BaseModel):
             models.UniqueConstraint(fields=["provider", "event_id"], name="integrations_webhook_unique_event"),
         ]
         ordering = ["created_at"]
+        permissions = [("reprocess_inboundwebhook", "Can re-run a stored webhook that failed to process")]
 
     def __str__(self) -> str:
         return f"{self.provider}:{self.event_id}"
