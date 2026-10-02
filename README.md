@@ -182,9 +182,9 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 - [x] **Done when:** the assistant answers only from context and refuses to invent amounts or rules (the owner tested it on the API page and on a phone and signed off on 2026-09-29, see `docs/BUILD_LOG.md`)
 
 ### 9. Ops tools
-- [ ] Admin views for flagged / stuck / disputed deals
-- [ ] Safe admin actions (always through `transition()`)
-- [ ] Runbooks in `docs/runbooks/`
+- [x] Admin views for flagged / stuck / disputed deals
+- [x] Safe admin actions (always through `transition()`)
+- [x] Runbooks in `docs/runbooks/`
 - [ ] **Done when:** every "something went wrong" scenario has an admin path and a runbook
 
 ### 10. Portfolio deploy
