@@ -6,6 +6,8 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ## 2026-10-02 (build step 9: ops tools)
 
+- CI: GitHub flagged our actions as targeting the retiring Node.js 20 runtime. Bumped `actions/checkout` v4 to v7, `actions/setup-python` v5 to v7, and `actions/setup-node` v4 to v7, all on Node.js 24. Read each major version's release notes first. None of their breaking changes touch this workflow: setup-node's automatic caching is npm only (we use pnpm), and we never used setup-python's removed `pip-install` input. `ubuntu-latest` moves to Ubuntu 26 on its own from 2026-10-19.
+
 - Bug (owner, running `createsuperuser`): an email that already existed, typed with a capital letter (`Kalebbutler@...`), crashed with an IntegrityError instead of "already taken". Emails are stored lowercase, but Django's lookup by email (`get_by_natural_key`, used by createsuperuser's check and by the admin login) compared them exactly. `UserManager.get_by_natural_key` now lowercases, so the admin login also accepts any capitalization. 2 tests added.
 
 - **Ops queue** (`/admin/ops/opsdeal/`, `apps/ops/`): a second admin page over the same deals (a proxy model, no new table). It has a "needs attention" filter: money doesn't reconcile, disputed, waiting on escrow over an hour, a failed outbox message, vehicle check failed, or no progress in 3+ days. Each deal lists its reasons in plain words. The deal page shows the reasons, the runbooks, and read-only sections for reconciliation issues, escrow requests, outbox messages, and the event log. `apps/ops/attention.py` decides all of it, so the filters and the reasons always agree.
