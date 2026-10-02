@@ -38,3 +38,21 @@ def test_createsuperuser_style_account_has_a_password():
     assert admin.email == "ops2@example.com"
     assert admin.is_staff and admin.is_superuser
     assert admin.check_password("pw-for-tests")
+
+
+def test_email_lookup_ignores_capitals():
+    """createsuperuser with a capitalized email that already exists said
+    nothing and crashed on the duplicate (docs/BUILD_LOG.md 2026-10-02).
+    The lookup Django uses for it, and for the admin login, now matches."""
+    from django.core.management import CommandError, call_command
+
+    User.objects.create_superuser(email="ops@example.com", password="pw-for-tests")
+    assert User.objects.get_by_natural_key("Ops@Example.com").email == "ops@example.com"
+    with pytest.raises(CommandError, match="already taken"):
+        call_command("createsuperuser", email="Ops@Example.com", interactive=False, verbosity=0)
+
+
+def test_admin_login_ignores_capitals():
+    User.objects.create_superuser(email="ops@example.com", password="pw-for-tests")
+    response = Client().post("/admin/login/", {"username": "OPS@example.com", "password": "pw-for-tests"})
+    assert response.status_code == 302

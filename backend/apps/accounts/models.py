@@ -21,6 +21,14 @@ class UserManager(BaseUserManager["User"]):
 
     use_in_migrations = True
 
+    def get_by_natural_key(self, username: str | None) -> "User":
+        """Finds a user by email, whatever its capitalization. Emails are
+        stored lowercase (below), so a lookup must lowercase too. Django
+        uses this for the admin login and for createsuperuser's "already
+        taken" check, which otherwise missed an existing account typed
+        with a capital letter and crashed on the duplicate instead."""
+        return self.get(email=(username or "").lower())
+
     def create_user(self, email: str, full_name: str = "", **extra_fields) -> "User":
         """A customer account. The password is deliberately unusable: the
         only ways in are a passkey or an authenticator app code."""

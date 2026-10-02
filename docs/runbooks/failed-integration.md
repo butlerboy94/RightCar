@@ -37,7 +37,7 @@ A webhook that arrived twice is stored once and never shows as failed. That's ex
 **You see it:** the ops queue filter **Waiting on escrow too long** ("Escrow hasn't confirmed the funding since ..."). An escrow request has waited more than an hour.
 
 1. On the deal page, check **Escrow requests** and **Outbox messages**.
-2. If the matching outbox message (`escrow.create_funding_transaction`, `escrow.release_funds`, or `escrow.refund_funds`) is still **pending**, it was never sent. The Celery worker isn't running. In local dev, check `docker compose ps` shows `worker` and `beat` running.
+2. If the matching outbox message (`escrow.create_funding_transaction`, `escrow.release_funds`, or `escrow.refund_funds`) is still **pending**, it was never sent. The Celery worker isn't running. In local dev, check `docker compose ps` shows `celery_worker` and `celery_beat` running (start them with `docker compose up -d celery_worker celery_beat`).
 3. If it was **sent**, the partner hasn't answered. In the demo, the mock answers instantly, so this means its webhook failed (see above). With a real partner, look the request up in their dashboard by the **provider reference** on the escrow request. A wire can take a business day.
 4. Write a note with what you found.
 
