@@ -206,7 +206,9 @@ EMAIL_ADAPTER = env("EMAIL_ADAPTER", default="console")
 AI_ADAPTER = env("AI_ADAPTER", default="mock")
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 # The Claude model the real assistant client uses (apps/assistant/client.py).
-AI_MODEL = env("AI_MODEL", default="claude-opus-5-5")
+# Sonnet 5.5 matched Opus 5.5 on every test question for about a third of
+# the cost, in about a third of the time, see docs/BUILD_LOG.md (2026-10-02).
+AI_MODEL = env("AI_MODEL", default="claude-sonnet-5-5")
 # How much the model thinks before answering: "low", "medium", "high",
 # "xhigh", or "max". More effort follows the rules more carefully and
 # costs more per question.

@@ -19,7 +19,7 @@ def fake_response(text=None, stop_reason="end_turn"):
     content = [SimpleNamespace(type="text", text=text)] if text is not None else []
     usage = SimpleNamespace(input_tokens=10, cache_read_input_tokens=0, cache_creation_input_tokens=0, output_tokens=5)
     return SimpleNamespace(
-        content=content, stop_reason=stop_reason, usage=usage, model="claude-opus-5-5", _request_id="req_test"
+        content=content, stop_reason=stop_reason, usage=usage, model="claude-sonnet-5-5", _request_id="req_test"
     )
 
 
@@ -27,7 +27,7 @@ def fake_response(text=None, stop_reason="end_turn"):
 def real_client(settings, monkeypatch):
     """The real client with its HTTP call replaced, recording what it sent."""
     settings.ANTHROPIC_API_KEY = "sk-ant-test-not-a-real-key"
-    settings.AI_MODEL = "claude-opus-5-5"
+    settings.AI_MODEL = "claude-sonnet-5-5"
     settings.AI_EFFORT = "medium"
     client = ac.AnthropicAssistantClient()
     sent = {}
@@ -59,7 +59,7 @@ def test_request_shape(real_client):
     reply = real_client.reply(system="PROMPT", context=CONTEXT, question="What next?", history=[])
     assert reply.answer == "Hi." and reply.cited_sections == ["deal"]
     sent = real_client.sent
-    assert sent["model"] == "claude-opus-5-5"
+    assert sent["model"] == "claude-sonnet-5-5"
     assert sent["system"][0]["text"] == "PROMPT"
     # Sorted keys: the same deal always produces the same bytes (caching).
     assert json.dumps(CONTEXT, sort_keys=True) in sent["system"][1]["text"]

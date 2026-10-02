@@ -774,7 +774,7 @@ All variables are listed in `.env.example`. Never commit real values.
 | `SMS_ADAPTER` / `EMAIL_ADAPTER` | `console` or a provider |
 | `AI_ADAPTER` | `mock` or `anthropic` |
 | `ANTHROPIC_API_KEY` | Only if `AI_ADAPTER=anthropic` |
-| `AI_MODEL` | The Claude model the real assistant uses. Default `claude-opus-5-5` |
+| `AI_MODEL` | The Claude model the real assistant uses. Default `claude-sonnet-5-5` (chosen over Opus 5.5 on cost, see `docs/BUILD_LOG.md` 2026-10-02) |
 | `AI_EFFORT` | How much the model thinks before answering (`low` to `max`). Default `medium` |
 | `AI_THROTTLE_RATE` | Questions per person to the assistant, each one costs money with the real client. Default `10/min` |
 | `STORAGE_BUCKET`, `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | S3-compatible storage |
