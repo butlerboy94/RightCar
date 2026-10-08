@@ -13,8 +13,23 @@ type ProgressFacts = Pick<
   "state" | "my_role" | "parties" | "terms" | "funding" | "odometer" | "documents" | "handoff" | "release"
 >;
 
-/** A sentence describing what the deal is waiting on. */
-export function waitingMessage(deal: ProgressFacts): string {
+/** How long until an ISO timestamp, in words: "41 hours", "about an
+ * hour", "12 minutes". Used for the inspection window countdown
+ * (CLAUDE.md D18). Rounds down on hours, so it never promises more time
+ * than is left. */
+export function formatTimeLeft(dueIso: string, now: Date = new Date()): string {
+  const ms = new Date(dueIso).getTime() - now.getTime();
+  if (ms <= 60_000) return "less than a minute";
+  const hours = ms / 3_600_000;
+  if (hours >= 2) return `${Math.floor(hours)} hours`;
+  if (hours >= 1) return "about an hour";
+  const minutes = Math.ceil(ms / 60_000);
+  return `${minutes} minutes`;
+}
+
+/** A sentence describing what the deal is waiting on. `now` is only
+ * passed by tests, for the inspection window countdown. */
+export function waitingMessage(deal: ProgressFacts, now: Date = new Date()): string {
   const other = otherRole(deal.my_role);
   const me = deal.parties.find((p) => p.is_me);
   const them = deal.parties.find((p) => !p.is_me);
@@ -22,10 +37,12 @@ export function waitingMessage(deal: ProgressFacts): string {
   switch (deal.state) {
     case "created":
       if (me?.identity_status === "pending") return "Checking your identity…";
+      if (me?.identity_status === "needs_retry") return "Your ID check needs another try.";
       return `Invite the ${other} to get started.`;
     case "invited":
       if (!them?.joined) return `Waiting for the ${other} to open your invite link.`;
       if (me?.identity_status === "pending") return "Checking your identity…";
+      if (me?.identity_status === "needs_retry") return "Your ID check needs another try.";
       if (them.identity_status !== "verified") return `Waiting for the ${other} to verify their identity.`;
       return "Checking identities…";
     case "parties_verified":
@@ -50,9 +67,19 @@ export function waitingMessage(deal: ProgressFacts): string {
       const mine = deal.my_role === "buyer" ? deal.handoff.buyer_confirmed : deal.handoff.seller_confirmed;
       return mine ? `Waiting for the ${other} to confirm the handoff.` : "Confirm once the car and keys have changed hands.";
     }
-    case "handoff_confirmed":
+    case "handoff_confirmed": {
+      if (deal.release.auto_release_requested) return "The inspection window ended. Escrow is releasing the funds…";
       if (deal.release.buyer_approved) return "Escrow is releasing the funds…";
-      return deal.my_role === "buyer" ? "Ready for you to release the funds." : "Waiting for the buyer to release the funds.";
+      const left = deal.release.release_due_at ? formatTimeLeft(deal.release.release_due_at, now) : null;
+      if (deal.my_role === "buyer") {
+        return left
+          ? `Check the car, then release the funds. If you don't, they release to the seller automatically in ${left}.`
+          : "Ready for you to release the funds.";
+      }
+      return left
+        ? `Waiting for the buyer to release the funds. If they don't report a problem, they release to you automatically in ${left}.`
+        : "Waiting for the buyer to release the funds.";
+    }
     case "funds_released":
       return "Funds released. Closing the deal…";
     case "closed":
@@ -63,8 +90,15 @@ export function waitingMessage(deal: ProgressFacts): string {
       return "This deal was cancelled. Nobody was charged a fee.";
     case "expired":
       return "This deal expired. Nobody was charged a fee.";
-    case "disputed":
-      return "A problem was reported. The money stays in escrow while our team reviews it.";
+    case "disputed": {
+      const handedOver = deal.handoff.buyer_confirmed && deal.handoff.seller_confirmed;
+      if (!handedOver) return "A problem was reported. The money stays in escrow while our team reviews it.";
+      if (deal.release.seller_confirmed_return) return "The seller has the car back. Escrow is returning the buyer's money…";
+      if (deal.release.buyer_approved) return "Escrow is releasing the funds…";
+      return deal.my_role === "buyer"
+        ? "You reported a problem, and the money stays in escrow. To get it back, return the car, keys, and title to the seller, who confirms it in the app. If it's sorted out, you can release the funds instead."
+        : "The buyer reported a problem, and the money stays in escrow. If they return the car, keys, and title, confirm it here and escrow returns their money. Our team is reviewing it too.";
+    }
     case "refunded":
       return "Escrow returned the funds to the buyer. Nobody was charged a fee.";
   }

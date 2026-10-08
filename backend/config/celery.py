@@ -28,6 +28,12 @@ app.conf.beat_schedule = {
     },
     # CLAUDE.md section 7 rule 7, docs/runbooks/reconciliation.md. Early
     # morning (CELERY_TIMEZONE), so ops starts the day with the results.
+    # CLAUDE.md D18: releases deals whose inspection window ended. Every
+    # 5 minutes, so a release is never more than a few minutes late.
+    "release-due-deals": {
+        "task": "apps.deals.tasks.release_due_deals",
+        "schedule": 300.0,  # seconds
+    },
     "reconcile-escrow": {
         "task": "apps.payments.tasks.reconcile_escrow",
         "schedule": crontab(hour=6, minute=0),

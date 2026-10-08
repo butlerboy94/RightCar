@@ -207,8 +207,12 @@ These require the owner's action, not code. Checked off here as they're resolved
 - [ ] Decide per-state timeout durations for auto-expiring unresponsive deals
 - [ ] Confirm the e-signature consent wording satisfies the E-SIGN Act and Maryland law
 - [ ] Print each party's verified legal name on documents (needs the identity provider's name stored)
-- [ ] Decide the escalation path when a buyer won't release after a dispute and the seller says they're owed (ops can't release for the buyer)
-- [ ] Decide what happens to a deal when a party fails the identity check
+- [x] Decide what happens when the buyer has the car and won't release (a 48-hour inspection window, then automatic release, CLAUDE.md D18)
+- [ ] Confirm with the attorney that an automatic release disclosed in the terms is fine in Maryland, and that 48 hours is the right length
+- [ ] Ask the attorney how a sale is undone when the car goes back after the handoff (the title is already signed over)
+- [ ] Confirm the escalation path when the buyer neither releases nor returns the car (escrow partner's dispute process, arbitration as the fallback)
+- [x] Decide what happens to a deal when a party fails the identity check (3 tries, then cancel, CLAUDE.md D19)
+- [ ] Decide what a person whose identity check was declined can do next (other deals, support review)
 
 **Maryland facts to verify against official sources**
 

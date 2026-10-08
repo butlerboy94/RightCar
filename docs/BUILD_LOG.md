@@ -4,6 +4,24 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-10-08
+
+- Build step 9, first run of the owner's real test: the ops screens passed (ops queue, dispute, refund, cancel, reconciliation). Not checked off. Per the owner's rule it needs a second run on another day.
+- Full suite before the test: backend 379 passed, ruff, mypy, and `makemigrations --check` clean. Frontend 59 passed, lint and typecheck clean.
+- Decision (owner): a rejected identity check gets retries, then cancels. Fixable failures allow up to 3 tries. A hard decline, or using up the tries, cancels the deal. The other party is never told why. Not built yet.
+- Gotcha: right after Docker Desktop starts, the backend's autoreloader can hit `OSError: [Errno 5] Input/output error` on a bind-mounted template folder, then restart on its own. For a few seconds nothing answers on :8000.
+- **Built the identity decision (CLAUDE.md D19).** New `VerificationStatus.RETRY`. The webhook handler maps `verification.approved`, `.retry`, and `.declined`. An unknown event type is an error, never a decline, so it can't cancel a deal. A decline, or the third failed try (`IDENTITY_MAX_ATTEMPTS`), cancels the deal with a reason only ops sees. Found while building it: the deal API and the assistant's context both showed the other person a "rejected" status. Both now show a failed check only to the person themselves. The verify screen handles another try (tries left, a last-try warning) and a decline. Demo: put `+idretry` or `+iddecline` in an email. Runbook: `docs/runbooks/identity-check.md`.
+- **Owner question:** what if the buyer has the car and neither releases nor returns it? Under the old D18 the money sat in escrow forever and no dispute process ever started. **Decision (owner): a 48-hour inspection window, then automatic release.** D18 was rewritten in CLAUDE.md.
+  - The window length is locked into `DealTerms.inspection_window_hours` at proposal (`INSPECTION_WINDOW_HOURS`), and the window starts when both confirm the handoff (`Deal.release_due_at`).
+  - `release_due_deals` (Celery beat, every 5 minutes) asks escrow to release once it ends. `guard_funds_released` now accepts the buyer's approval or `auto_release_requested_at`, and also requires both handoff confirmations.
+  - After the handoff, only the buyer can report a problem, only inside the window, and only with a reason code: title, VIN, or mileage.
+  - Disputes are refused once escrow was asked to release, by anyone, ops included.
+  - New seller step `confirm_return` (step-up and an idempotency key) refunds the buyer after a post-handoff problem. `guard_refunded` refuses a post-handoff refund without it, and the ops refund button refuses after the handoff.
+  - New ops queue: "Automatic release overdue".
+  - Frontend: the window is explained on the terms, fund, and release screens. Release counts down. New `/deals/[id]/return` screen. The problem report picks a reason after the handoff. The waiting messages cover the window and the return.
+- Tests changed by the new rules: an ops test that disputed after the buyer approved release now expects the dispute to be refused (the money is already on its way). A ledger and escrow fixture that set state directly now also sets the handoff confirmations.
+- Tests: 34 new backend (413 total), 4 new frontend (63 total). ruff, mypy, `makemigrations --check`, ESLint, and typecheck are clean. Ran `make types`. The dev database is migrated.
+
 ## 2026-10-02 (build step 9: ops tools)
 
 - CI: GitHub flagged our actions as targeting the retiring Node.js 20 runtime. Bumped `actions/checkout` v4 to v7, `actions/setup-python` v5 to v7, and `actions/setup-node` v4 to v7, all on Node.js 24. Read each major version's release notes first. None of their breaking changes touch this workflow: setup-node's automatic caching is npm only (we use pnpm), and we never used setup-python's removed `pip-install` input. `ubuntu-latest` moves to Ubuntu 26 on its own from 2026-10-19.

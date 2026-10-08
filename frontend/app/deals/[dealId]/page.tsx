@@ -20,13 +20,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/api/client";
 import { cancelDeal, disputeDeal, type Deal } from "@/lib/api/deals";
-import { DEAL_ACTIONS } from "@/lib/deal-actions";
+import type { Schemas } from "@/lib/api/client";
+import { DEAL_ACTIONS, HANDOFF_PROBLEM_LABELS } from "@/lib/deal-actions";
 import { DEAL_STATE_DESCRIPTIONS } from "@/lib/deal-states";
 
 const IDENTITY_LABELS: Record<Deal["parties"][number]["identity_status"], string> = {
   not_started: "Not verified yet",
   pending: "Checking…",
   verified: "Identity verified",
+  needs_retry: "ID check needs another try",
   rejected: "Identity check didn't pass",
 };
 
@@ -59,19 +61,27 @@ function People({ deal }: { deal: Deal }) {
 }
 
 /** Cancel (before funding) or report a problem (after), each behind a
- * confirmation, since neither can be undone from here. */
+ * confirmation, since neither can be undone from here. After the handoff
+ * the buyer also picks what's wrong from a short list, since a private
+ * sale is as-is (CLAUDE.md D18). */
 function StopDeal({ deal, setDeal }: { deal: Deal; setDeal: (deal: Deal) => void }) {
   const [open, setOpen] = useState<"cancel" | "dispute" | null>(null);
   const [reason, setReason] = useState("");
+  const [reasonCode, setReasonCode] = useState<Schemas["ReasonCodeEnum"]>();
   const [busy, setBusy] = useState(false);
   const canCancel = deal.available_actions.includes("cancel");
   const canDispute = deal.available_actions.includes("dispute");
   if (!canCancel && !canDispute) return null;
+  const afterHandoff = deal.state === "handoff_confirmed";
 
   async function confirm() {
     setBusy(true);
     try {
-      setDeal(open === "cancel" ? await cancelDeal(deal.id) : await disputeDeal(deal.id, reason));
+      setDeal(
+        open === "cancel"
+          ? await cancelDeal(deal.id)
+          : await disputeDeal(deal.id, reason, afterHandoff ? reasonCode : undefined),
+      );
       setOpen(null);
     } catch (error) {
       toast.error(errorMessage(error));
@@ -102,9 +112,30 @@ function StopDeal({ deal, setDeal }: { deal: Deal; setDeal: (deal: Deal) => void
         description={action?.description}
       >
         <div className="flex flex-col gap-3 pb-4">
+          {open === "dispute" && afterHandoff && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-sm font-medium">What doesn&apos;t match the documents?</legend>
+              {(Object.keys(HANDOFF_PROBLEM_LABELS) as Schemas["ReasonCodeEnum"][]).map((code) => (
+                <label key={code} className="flex items-center gap-2 rounded-md border p-3 text-sm">
+                  <input
+                    type="radio"
+                    name="dispute-reason-code"
+                    value={code}
+                    checked={reasonCode === code}
+                    onChange={() => setReasonCode(code)}
+                  />
+                  {HANDOFF_PROBLEM_LABELS[code]}
+                </label>
+              ))}
+              <p className="text-xs text-muted-foreground">
+                A private sale is as-is, so these are the problems that count once you have the car. The money stays
+                in escrow while it&apos;s sorted out.
+              </p>
+            </fieldset>
+          )}
           {open === "dispute" && (
             <>
-              <Label htmlFor="dispute-reason">What went wrong?</Label>
+              <Label htmlFor="dispute-reason">{afterHandoff ? "Tell us more" : "What went wrong?"}</Label>
               <textarea
                 id="dispute-reason"
                 value={reason}
@@ -120,7 +151,7 @@ function StopDeal({ deal, setDeal }: { deal: Deal; setDeal: (deal: Deal) => void
             size="lg"
             className="h-12"
             onClick={confirm}
-            disabled={busy || (open === "dispute" && !reason.trim())}
+            disabled={busy || (open === "dispute" && (!reason.trim() || (afterHandoff && !reasonCode)))}
           >
             {open === "cancel" ? "Yes, cancel the deal" : "Report the problem"}
           </Button>

@@ -445,6 +445,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/deals/{id}/confirm-return/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description The seller confirms the car, keys, and title are back, which
+         *     asks escrow to return the buyer's money (CLAUDE.md D18). A money
+         *     action, so step-up and an idempotency key, like release.
+         */
+        post: operations["deals_confirm_return_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/deals/{id}/dispute/": {
         parameters: {
             query?: never;
@@ -662,12 +683,15 @@ export interface components {
          *     * `sign_documents` - sign_documents
          *     * `confirm_handoff` - confirm_handoff
          *     * `approve_release` - approve_release
+         *     * `confirm_return` - confirm_return
          *     * `start_checklist` - start_checklist
          *     * `cancel` - cancel
          *     * `dispute` - dispute
          * @enum {string}
          */
-        AvailableActionsEnum: "invite" | "verify_identity" | "propose_terms" | "accept_terms" | "fund" | "record_odometer" | "sign_documents" | "confirm_handoff" | "approve_release" | "start_checklist" | "cancel" | "dispute";
+        AvailableActionsEnum: "invite" | "verify_identity" | "propose_terms" | "accept_terms" | "fund" | "record_odometer" | "sign_documents" | "confirm_handoff" | "approve_release" | "confirm_return" | "start_checklist" | "cancel" | "dispute";
+        /** @enum {unknown} */
+        BlankEnum: "";
         Checklist: {
             /** Format: date-time */
             generated_at: string;
@@ -765,6 +789,8 @@ export interface components {
         };
         Dispute: {
             reason: string;
+            /** @default  */
+            reason_code: components["schemas"]["ReasonCodeEnum"] | components["schemas"]["BlankEnum"];
         };
         DocumentSummary: {
             /** Format: uuid */
@@ -815,10 +841,11 @@ export interface components {
          * @description * `not_started` - not_started
          *     * `pending` - pending
          *     * `verified` - verified
+         *     * `needs_retry` - needs_retry
          *     * `rejected` - rejected
          * @enum {string}
          */
-        IdentityStatusEnum: "not_started" | "pending" | "verified" | "rejected";
+        IdentityStatusEnum: "not_started" | "pending" | "verified" | "needs_retry" | "rejected";
         Invite: {
             /** @description The other person's email or phone number. */
             contact: string;
@@ -881,6 +908,7 @@ export interface components {
             joined: boolean;
             first_name: string | null;
             identity_status: components["schemas"]["IdentityStatusEnum"];
+            identity_attempts_left: number | null;
         };
         Passkey: {
             /** Format: uuid */
@@ -917,6 +945,13 @@ export interface components {
             help_text: string;
             options: components["schemas"]["Option"][];
         };
+        /**
+         * @description * `title_problem` - There's a problem with the title
+         *     * `vin_mismatch` - The VIN on the car doesn't match the documents
+         *     * `mileage_mismatch` - The mileage doesn't match the odometer disclosure
+         * @enum {string}
+         */
+        ReasonCodeEnum: "title_problem" | "vin_mismatch" | "mileage_mismatch";
         RecordOdometer: {
             reading_miles: number;
             /** @default actual */
@@ -930,6 +965,10 @@ export interface components {
         Release: {
             buyer_approved: boolean;
             escrow_confirmed: boolean;
+            /** Format: date-time */
+            release_due_at: string | null;
+            auto_release_requested: boolean;
+            seller_confirmed_return: boolean;
         };
         /**
          * @description GET /api/auth/me/. user is null when nobody is signed in, so the
@@ -1008,6 +1047,7 @@ export interface components {
             total_due_from_buyer_cents: number;
             seller_proceeds_cents: number;
             handoff_details: string;
+            inspection_window_hours: number;
             accepted_by_buyer: boolean;
             accepted_by_seller: boolean;
             /** Format: date-time */
@@ -1643,6 +1683,30 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+        };
+    };
+    deals_confirm_return_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID made when the money drawer opened, reused on every retry (CLAUDE.md section 5.5). */
+                "Idempotency-Key": string;
+            };
             path: {
                 id: string;
             };

@@ -93,7 +93,7 @@ def _how_rightcar_works() -> dict[str, Any]:
     }
 
 
-def _identity_status(party: DealParty | None) -> str:
+def _identity_status(party: DealParty | None, *, is_me: bool) -> str:
     if party is None:
         return "not_joined"
     if party.identity_verified_at is not None:
@@ -101,8 +101,12 @@ def _identity_status(party: DealParty | None) -> str:
     latest = party.verification_requests.order_by("-created_at").first()
     if latest is not None and latest.status == VerificationStatus.PENDING:
         return "pending"
-    if latest is not None and latest.status == VerificationStatus.REJECTED:
-        return "rejected"
+    # Why someone's check didn't pass is theirs alone (CLAUDE.md D19), the
+    # assistant never tells the other person.
+    if is_me and latest is not None and latest.status == VerificationStatus.RETRY:
+        return "needs_another_try"
+    if is_me and latest is not None and latest.status == VerificationStatus.REJECTED:
+        return "declined"
     return "not_started"
 
 
@@ -116,12 +120,12 @@ def _deal(deal: Deal, party: DealParty) -> dict[str, Any]:
         "finished": deal.state in _FINISHED_STATES,
         "your_role": party.role,
         "you_started_this_deal": deal.created_by_id == party.user_id,
-        "your_identity": _identity_status(party),
+        "your_identity": _identity_status(party, is_me=True),
         "other_party": {
             "role": other_role,
             "invited": other is not None,
             "joined": bool(other and other.user_id),
-            "identity": _identity_status(other if other and other.user_id else None),
+            "identity": _identity_status(other if other and other.user_id else None, is_me=False),
         },
         "what_you_can_do_now": [
             {"action": action, "meaning": knowledge.ACTION_EXPLANATIONS[action]}
@@ -172,6 +176,9 @@ def _terms(deal: Deal) -> dict[str, Any] | None:
         "accepted_by_buyer": terms.accepted_by_buyer_at is not None,
         "accepted_by_seller": terms.accepted_by_seller_at is not None,
         "locked": terms.accepted_by_buyer_at is not None and terms.accepted_by_seller_at is not None,
+        # After both confirm the handoff, how long the buyer has to report
+        # a problem before the money releases on its own (CLAUDE.md D18).
+        "inspection_window_hours": terms.inspection_window_hours,
         # Typed by whoever proposed the terms. See USER_WRITTEN_KEYS.
         "handoff_details": terms.handoff_details,
     }
@@ -206,6 +213,11 @@ def _escrow(deal: Deal) -> dict[str, Any]:
         "funding_status": funding_status,
         "amount_held": money(deal.funded_amount_cents),
         "buyer_approved_release": deal.buyer_approved_release_at is not None,
+        # The inspection window (CLAUDE.md D18): when the money releases
+        # on its own if the buyer neither releases nor reports a problem.
+        "automatic_release_at": deal.release_due_at.isoformat() if deal.release_due_at else None,
+        "released_automatically": deal.auto_release_requested_at is not None,
+        "seller_confirmed_car_returned": deal.seller_confirmed_return_at is not None,
         "release_confirmed_by_escrow": deal.escrow_release_confirmed,
         "refund_confirmed_by_escrow": deal.escrow_refund_confirmed,
     }

@@ -37,9 +37,21 @@ export default function VerifyPage() {
             </Card>
           );
         }
+        if (me?.identity_status === "rejected") {
+          // Never says why: that's between the person and the provider
+          // (CLAUDE.md D19). The deal is already cancelled.
+          return (
+            <NotThisStep
+              deal={deal}
+              message="We couldn't verify your identity, so this deal was cancelled. Nobody was charged a fee. If you think this is a mistake, contact support."
+            />
+          );
+        }
         if (!canVerify) {
           return <NotThisStep deal={deal} message={waitingMessage(deal)} />;
         }
+        const retrying = me?.identity_status === "needs_retry";
+        const triesLeft = me?.identity_attempts_left ?? null;
 
         async function start() {
           setBusy(true);
@@ -55,16 +67,24 @@ export default function VerifyPage() {
         return (
           <Card>
             <CardHeader>
-              <CardTitle>Verify your identity</CardTitle>
+              <CardTitle>{retrying ? "Let's try that again" : "Verify your identity"}</CardTitle>
               <CardDescription>
-                Both the buyer and the seller verify who they are, so neither of you is dealing with a stranger
-                you can&apos;t trust. RightCar never stores your ID images, only the result.
+                {retrying
+                  ? "The ID check couldn't read everything it needed. That usually means a blurry photo or glare. Find good light, hold steady, and try again."
+                  : "Both the buyer and the seller verify who they are, so neither of you is dealing with a stranger you can't trust. RightCar never stores your ID images, only the result."}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               {deal.is_demo_mode && (
                 <p className="rounded-md bg-amber-100 p-3 text-sm text-amber-950 dark:bg-amber-900 dark:text-amber-50">
                   Demo: this is a simulated check. No ID is collected, and it always passes.
+                </p>
+              )}
+              {retrying && triesLeft !== null && (
+                <p className="text-sm text-muted-foreground">
+                  {triesLeft === 1
+                    ? "This is your last try. If it doesn't pass, the deal is cancelled, with no fees."
+                    : `You have ${triesLeft} tries left.`}
                 </p>
               )}
               <Button size="lg" className="h-12" onClick={start} disabled={busy}>

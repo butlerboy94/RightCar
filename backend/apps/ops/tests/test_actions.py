@@ -106,13 +106,16 @@ def test_refund_is_only_requested_once(staff):
     assert EscrowTransaction.objects.filter(deal=deal, kind=EscrowTransactionKind.REFUND).count() == 1
 
 
-def test_no_refund_once_the_buyer_asked_for_release(staff):
+def test_no_dispute_or_refund_once_the_buyer_asked_for_release(staff):
     from apps.deals import services as deal_services
 
     deal = deal_at("handoff_confirmed")
     deal_services.approve_release(deal=deal, actor=deal.created_by)
-    deal = actions.open_dispute(deal=deal, actor=staff, note="Seller says the check bounced.")
-    with pytest.raises(actions.OpsActionError, match="release"):
+    # The money is already on its way to the seller, so there is nothing
+    # left to hold or to send back.
+    with pytest.raises(actions.OpsActionError, match="released"):
+        actions.open_dispute(deal=deal, actor=staff, note="Seller says the check bounced.")
+    with pytest.raises(actions.OpsActionError):
         actions.refund_buyer(deal=deal, actor=staff, note="Refund.")
 
 
@@ -141,3 +144,11 @@ def test_ops_can_never_release_for_the_buyer():
     # Releasing stays the buyer's own tap, see
     # apps/deals/tests/test_dispute_release.py.
     assert not any("release" in name for name in dir(actions) if not name.startswith("_"))
+
+
+def test_no_refund_by_ops_once_the_car_changed_hands(staff):
+    """D18: after the handoff, the buyer is refunded only when the seller
+    confirms the car is back, never by ops on its own."""
+    deal = actions.open_dispute(deal=deal_at("handoff_confirmed"), actor=staff, note="Buyer called about the title.")
+    with pytest.raises(actions.OpsActionError, match="seller confirms"):
+        actions.refund_buyer(deal=deal, actor=staff, note="Refund.")

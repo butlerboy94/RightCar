@@ -32,6 +32,16 @@ The `deals.close` message closes a deal after the money is released. If it fails
 
 A webhook that arrived twice is stored once and never shows as failed. That's expected (CLAUDE.md section 5.4).
 
+## The inspection window ended but nothing was released
+
+**You see it:** the ops queue filter **Automatic release overdue** ("The inspection window ended ... and nothing was released"). The buyer neither released nor reported a problem, the window ended more than an hour ago, and escrow still hasn't been asked to release (CLAUDE.md D18).
+
+1. The release is asked for by a Celery beat task every 5 minutes (`release-due-deals` in `config/celery.py`). Check `celery_beat` and `celery_worker` are running (`docker compose ps` in local dev). If they weren't, start them and the next run picks the deal up on its own.
+2. If they are running, look for "Automatic release failed" in the worker logs or Sentry for this deal id. Fix the cause, and the next run tries again.
+3. Write a note with what you found.
+
+Don't open a dispute just to make the queue entry go away. The buyer agreed to the automatic release in the terms, and holding the money now goes against them. If the buyer contacted support before the window ended, that's different: open the dispute and note when they got in touch.
+
 ## Escrow hasn't confirmed a request
 
 **You see it:** the ops queue filter **Waiting on escrow too long** ("Escrow hasn't confirmed the funding since ..."). An escrow request has waited more than an hour.

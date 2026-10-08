@@ -110,3 +110,12 @@ def test_finished_deals_never_go_stale():
     later = timezone.now() + datetime.timedelta(days=365)
     assert attention.STALE not in queues_for(deal, now=later)
     assert not any(r.startswith("No progress") for r in attention.reasons(deal, now=later))
+
+
+def test_release_overdue_once_the_window_is_an_hour_past():
+    deal = deal_at("handoff_confirmed")
+    assert deal.release_due_at is not None
+    assert attention.RELEASE_OVERDUE not in queues_for(deal)
+    later = deal.release_due_at + attention.RELEASE_OVERDUE_AFTER + datetime.timedelta(minutes=1)
+    assert attention.RELEASE_OVERDUE in queues_for(deal, now=later)
+    assert any("inspection window ended" in reason for reason in attention.reasons(deal, now=later))

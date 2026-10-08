@@ -1,8 +1,13 @@
-# Always approves, immediately. A real provider (Persona) would take
-# real time and could reject, this exists to exercise the full outbox ->
-# adapter -> webhook -> processing pipeline honestly without a real
-# partner chosen yet (CLAUDE.md section 4, D10). Mocks are clearly
-# labeled in the UI once there is one (CLAUDE.md section 17 rule 14).
+# Approves immediately. A real provider (Persona) would take real time
+# and could ask for another try or decline, this exists to exercise the
+# full outbox -> adapter -> webhook -> processing pipeline honestly
+# without a real partner chosen yet (CLAUDE.md section 4, D10). Mocks are
+# clearly labeled in the UI (CLAUDE.md section 17 rule 14).
+#
+# To try the other outcomes in the demo (CLAUDE.md D19), sign up with
+# "+idretry" or "+iddecline" in the email address, for example
+# you+idretry@example.com. Every check for that person then asks for
+# another try, or is declined.
 import json
 import uuid
 
@@ -15,12 +20,23 @@ from .base import IdentityAdapter
 PROVIDER_NAME = "identity_mock"
 
 
+def _event_type_for(verification_request: VerificationRequest) -> str:
+    """The simulated result, picked by a marker in the email address."""
+    user = verification_request.party.user
+    email = (user.email if user else "").lower()
+    if "+iddecline" in email:
+        return "verification.declined"
+    if "+idretry" in email:
+        return "verification.retry"
+    return "verification.approved"
+
+
 class MockIdentityAdapter(IdentityAdapter):
     def start_verification(self, verification_request: VerificationRequest) -> str:
         reference = f"mock-identity-{uuid.uuid4()}"
         payload = {
             "event_id": f"evt_{uuid.uuid4()}",
-            "event_type": "verification.approved",
+            "event_type": _event_type_for(verification_request),
             "verification_request_id": str(verification_request.id),
             "provider_reference": reference,
         }

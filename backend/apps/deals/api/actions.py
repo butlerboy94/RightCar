@@ -13,6 +13,7 @@ from apps.identity.models import VerificationStatus
 from apps.payments.models import EscrowTransactionKind
 
 from ..models import Deal, DealParty, DealRole
+from ..services import can_report_problem
 from ..states import DealState
 
 # Stable names the frontend switches on. Keep in sync with
@@ -26,6 +27,7 @@ RECORD_ODOMETER = "record_odometer"
 SIGN_DOCUMENTS = "sign_documents"
 CONFIRM_HANDOFF = "confirm_handoff"
 APPROVE_RELEASE = "approve_release"
+CONFIRM_RETURN = "confirm_return"
 START_CHECKLIST = "start_checklist"
 CANCEL = "cancel"
 DISPUTE = "dispute"
@@ -40,6 +42,7 @@ ALL_ACTIONS = (
     SIGN_DOCUMENTS,
     CONFIRM_HANDOFF,
     APPROVE_RELEASE,
+    CONFIRM_RETURN,
     START_CHECKLIST,
     CANCEL,
     DISPUTE,
@@ -52,7 +55,6 @@ _CANCELLABLE = {
     DealState.VEHICLE_VERIFIED,
     DealState.TERMS_AGREED,
 }
-_DISPUTABLE = {DealState.FUNDED, DealState.DOCUMENTS_SIGNED, DealState.HANDOFF_CONFIRMED}
 
 
 def available_actions(deal: Deal, party: DealParty) -> list[str]:
@@ -105,7 +107,12 @@ def available_actions(deal: Deal, party: DealParty) -> list[str]:
         if confirmed is None:
             actions.append(CONFIRM_HANDOFF)
 
-    if state == DealState.HANDOFF_CONFIRMED and is_buyer and deal.buyer_approved_release_at is None:
+    if (
+        state == DealState.HANDOFF_CONFIRMED
+        and is_buyer
+        and deal.buyer_approved_release_at is None
+        and deal.auto_release_requested_at is None
+    ):
         actions.append(APPROVE_RELEASE)
     # A dispute raised after both confirmed the handoff can still end with
     # the buyer releasing after all (CLAUDE.md section 6.2, disputed ->
@@ -117,16 +124,27 @@ def available_actions(deal: Deal, party: DealParty) -> list[str]:
         state == DealState.DISPUTED
         and is_buyer
         and deal.buyer_approved_release_at is None
-        and deal.buyer_confirmed_handoff_at is not None
-        and deal.seller_confirmed_handoff_at is not None
+        and deal.seller_confirmed_return_at is None
+        and deal.handed_over
     ):
         actions.append(APPROVE_RELEASE)
+    # The other way that dispute ends (D18): the buyer brings the car,
+    # keys, and title back, the seller confirms it, and escrow returns the
+    # buyer's money. The buyer never gets the money while keeping the car.
+    if (
+        state == DealState.DISPUTED
+        and not is_buyer
+        and deal.handed_over
+        and deal.seller_confirmed_return_at is None
+        and deal.buyer_approved_release_at is None
+    ):
+        actions.append(CONFIRM_RETURN)
 
     if state == DealState.CLOSED and is_buyer:
         actions.append(START_CHECKLIST)
 
     if state in _CANCELLABLE:
         actions.append(CANCEL)
-    if state in _DISPUTABLE:
+    if can_report_problem(deal, party):
         actions.append(DISPUTE)
     return actions

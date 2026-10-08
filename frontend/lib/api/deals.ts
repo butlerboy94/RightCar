@@ -80,5 +80,11 @@ export const approveRelease = (id: string, idempotencyKey: string) =>
 
 export const cancelDeal = (id: string) => post(id, "cancel");
 
-export const disputeDeal = (id: string, reason: string) =>
-  post(id, "dispute", { reason });
+/** reasonCode is required after the handoff, and only then (D18). */
+export const disputeDeal = (id: string, reason: string, reasonCode?: Schemas["ReasonCodeEnum"]) =>
+  post(id, "dispute", { reason, reason_code: reasonCode ?? "" });
+
+/** Money action, same rules as fundEscrow: the seller confirms the car,
+ * keys, and title are back, and escrow returns the buyer's money. */
+export const confirmReturn = (id: string, idempotencyKey: string) =>
+  post(id, "confirm-return", undefined, idempotencyKey);

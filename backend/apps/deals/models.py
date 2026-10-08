@@ -71,12 +71,27 @@ class Deal(BaseModel):
     # step_up.py (a later build step) ---
     buyer_approved_release_at = models.DateTimeField(null=True, blank=True)
     escrow_release_confirmed = models.BooleanField(default=False)
+    # The inspection window (CLAUDE.md D18). Set when both confirm the
+    # handoff, from the hours locked into the agreed terms. If the buyer
+    # neither releases nor reports a problem by then, apps/deals/tasks.py
+    # asks escrow to release, and records when here.
+    release_due_at = models.DateTimeField(null=True, blank=True)
+    auto_release_requested_at = models.DateTimeField(null=True, blank=True)
 
     # --- Refund ---
     escrow_refund_confirmed = models.BooleanField(default=False)
+    # After a problem reported once the car changed hands, the buyer is
+    # refunded only when the seller confirms the car, keys, and title are
+    # back with them (D18), so nobody ends up with both the car and the money.
+    seller_confirmed_return_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
+
+    @property
+    def handed_over(self) -> bool:
+        """Both people confirmed the car and keys changed hands."""
+        return self.buyer_confirmed_handoff_at is not None and self.seller_confirmed_handoff_at is not None
 
     def __str__(self) -> str:
         return f"Deal {self.id} ({self.state})"
@@ -117,6 +132,9 @@ class DealTerms(BaseModel):
     buyer_fee_cents = models.BigIntegerField()
     seller_fee_cents = models.BigIntegerField()
     handoff_details = models.TextField(blank=True)
+    # Locked in at proposal time from settings, like the fees, so both
+    # people agree to the window that will actually apply (D18).
+    inspection_window_hours = models.PositiveIntegerField()
     accepted_by_buyer_at = models.DateTimeField(null=True, blank=True)
     accepted_by_seller_at = models.DateTimeField(null=True, blank=True)
 

@@ -9,10 +9,12 @@
 # - Every action needs a note saying why. It's kept on the deal's event
 #   log with the ops person as the actor (section 8: every admin action
 #   is logged).
-# - Ops never moves money for a customer. Ops can ask escrow to return
-#   the buyer's money, never to release it to the seller. Release always
-#   takes the buyer's own tap with step-up (guiding principle: the
-#   customer is in control), see docs/runbooks/dispute.md.
+# - Ops never pays the seller. Ops can ask escrow to return the buyer's
+#   money before the car changed hands, never to release it to the
+#   seller. Release takes the buyer's own tap with step-up, or the
+#   inspection window ending with no problem reported (CLAUDE.md D18).
+#   Once the car changed hands, a refund only follows the seller
+#   confirming the car is back, see docs/runbooks/dispute.md.
 from django.db import transaction as db_transaction
 
 from apps.deals import services as deal_services
@@ -102,7 +104,13 @@ def refund_buyer(*, deal: Deal, actor, note: str) -> Deal:
         if deal.escrow_transactions.filter(kind=EscrowTransactionKind.REFUND).exists():
             raise OpsActionError("A refund has already been requested for this deal.")
         if deal.escrow_transactions.filter(kind=EscrowTransactionKind.RELEASE).exists():
-            raise OpsActionError("The buyer already asked escrow to release the money to the seller.")
+            raise OpsActionError("Escrow was already asked to release the money to the seller.")
+        if deal.handed_over:
+            # D18: the buyer never gets the money back while keeping the car.
+            raise OpsActionError(
+                "The car already changed hands. The buyer is refunded only when the seller confirms in the app "
+                "that the car, keys, and title are back. See docs/runbooks/dispute.md."
+            )
         DealEvent.objects.create(
             deal=deal,
             event_type="refund_requested",

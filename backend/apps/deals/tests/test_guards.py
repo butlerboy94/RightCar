@@ -115,6 +115,7 @@ def test_guard_terms_agreed_rejects_one_sided_acceptance():
         price_cents=2_500_000,
         buyer_fee_cents=9900,
         seller_fee_cents=9900,
+        inspection_window_hours=48,
         accepted_by_buyer_at="2026-01-01T00:00:00Z",
     )
     with pytest.raises(GuardError):
@@ -129,6 +130,7 @@ def test_guard_funded_rejects_amount_mismatch():
         price_cents=2_500_000,
         buyer_fee_cents=9900,
         seller_fee_cents=9900,
+        inspection_window_hours=48,
         accepted_by_buyer_at="2026-01-01T00:00:00Z",
         accepted_by_seller_at="2026-01-01T00:00:00Z",
     )
@@ -145,6 +147,7 @@ def test_guard_funded_passes_with_exact_total():
         price_cents=2_500_000,
         buyer_fee_cents=9900,
         seller_fee_cents=9900,
+        inspection_window_hours=48,
         accepted_by_buyer_at="2026-01-01T00:00:00Z",
         accepted_by_seller_at="2026-01-01T00:00:00Z",
     )
@@ -167,7 +170,7 @@ def test_guard_closed_rejects_when_never_funded():
 def test_guard_closed_rejects_when_funded_but_escrow_not_yet_settled():
     deal, _buyer = make_deal()
     terms = DealTerms.objects.create(
-        deal=deal, version=1, price_cents=2_500_000, buyer_fee_cents=9900, seller_fee_cents=9900
+        deal=deal, version=1, price_cents=2_500_000, buyer_fee_cents=9900, seller_fee_cents=9900, inspection_window_hours=48
     )
     ledger.post_funding(deal=deal, terms=terms)
     with pytest.raises(GuardError, match="settled"):
@@ -177,7 +180,7 @@ def test_guard_closed_rejects_when_funded_but_escrow_not_yet_settled():
 def test_guard_closed_rejects_when_revenue_not_yet_recognized():
     deal, _buyer = make_deal()
     terms = DealTerms.objects.create(
-        deal=deal, version=1, price_cents=2_500_000, buyer_fee_cents=9900, seller_fee_cents=9900
+        deal=deal, version=1, price_cents=2_500_000, buyer_fee_cents=9900, seller_fee_cents=9900, inspection_window_hours=48
     )
     ledger.post_funding(deal=deal, terms=terms)
     ledger.settle_escrow(deal=deal, terms=terms, description="settled")
@@ -188,7 +191,7 @@ def test_guard_closed_rejects_when_revenue_not_yet_recognized():
 def test_guard_closed_passes_once_escrow_settled_and_revenue_recognized():
     deal, _buyer = make_deal()
     terms = DealTerms.objects.create(
-        deal=deal, version=1, price_cents=2_500_000, buyer_fee_cents=9900, seller_fee_cents=9900
+        deal=deal, version=1, price_cents=2_500_000, buyer_fee_cents=9900, seller_fee_cents=9900, inspection_window_hours=48
     )
     ledger.post_funding(deal=deal, terms=terms)
     ledger.settle_escrow(deal=deal, terms=terms, description="settled")

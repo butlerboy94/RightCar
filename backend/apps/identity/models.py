@@ -9,7 +9,12 @@ from apps.deals.models import DealParty
 class VerificationStatus(models.TextChoices):
     PENDING = "pending", "Pending"
     APPROVED = "approved", "Approved"
-    REJECTED = "rejected", "Rejected"
+    # The provider wants another try (a blurry photo, glare, a session
+    # that timed out). The person can try again, up to
+    # IDENTITY_MAX_ATTEMPTS (CLAUDE.md D19).
+    RETRY = "retry", "Needs another try"
+    # A hard decline. The deal is cancelled.
+    REJECTED = "rejected", "Declined"
 
 
 class VerificationRequest(BaseModel):

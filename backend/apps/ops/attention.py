@@ -25,12 +25,19 @@ VEHICLE_FLAGGED = "vehicle_flagged"
 INTEGRATION_FAILED = "integration_failed"
 ESCROW_WAITING = "escrow_waiting"
 MONEY_MISMATCH = "money_mismatch"
+RELEASE_OVERDUE = "release_overdue"
 STALE = "stale"
+
+# The inspection window ended this long ago and escrow still hasn't been
+# asked to release (CLAUDE.md D18). The sweep runs every 5 minutes
+# (config/celery.py), so an hour means it is failing on this deal.
+RELEASE_OVERDUE_AFTER = datetime.timedelta(hours=1)
 
 # (key, filter label, runbook), in the order ops should work through them.
 QUEUES = [
     (MONEY_MISMATCH, "Money doesn't reconcile", "reconciliation.md"),
     (DISPUTED, "Disputed", "dispute.md"),
+    (RELEASE_OVERDUE, "Automatic release overdue", "failed-integration.md"),
     (ESCROW_WAITING, "Waiting on escrow too long", "failed-integration.md"),
     (INTEGRATION_FAILED, "A background step failed", "failed-integration.md"),
     (VEHICLE_FLAGGED, "Vehicle check failed", "flagged-vehicle.md"),
@@ -49,6 +56,15 @@ def _vehicle_flagged() -> Q:
     # move on: guard_vehicle_verified refused it.
     return Q(state=DealState.PARTIES_VERIFIED, vin_decoded_at__isnull=False) & (
         Q(title_check_passed=False) | Q(has_lien=True) | Q(maryland_title=False) | Q(seller_name_matches_identity=False)
+    )
+
+
+def _release_overdue(now: datetime.datetime) -> Q:
+    return Q(
+        state=DealState.HANDOFF_CONFIRMED,
+        release_due_at__lt=now - RELEASE_OVERDUE_AFTER,
+        buyer_approved_release_at__isnull=True,
+        auto_release_requested_at__isnull=True,
     )
 
 
@@ -72,6 +88,8 @@ def queue_filter(key: str, now: datetime.datetime | None = None) -> Q:
                 )
             )
         )
+    if key == RELEASE_OVERDUE:
+        return _release_overdue(now)
     if key == MONEY_MISMATCH:
         return Q(Exists(ReconciliationIssue.objects.filter(deal=OuterRef("pk"), resolved_at__isnull=True)))
     if key == STALE:
@@ -100,6 +118,10 @@ def reasons(deal: Deal, now: datetime.datetime | None = None) -> list[str]:
         event = deal.events.filter(event_type="deal_disputed").order_by("-created_at").first()
         reason = (event.data.get("reason") if event else "") or "no reason given"
         found.append(f"Disputed: {reason}")
+
+    if Deal.objects.filter(_release_overdue(now), pk=deal.pk).exists():
+        assert deal.release_due_at is not None, "the filter above requires it"
+        found.append(f"The inspection window ended {deal.release_due_at:%Y-%m-%d %H:%M} and nothing was released")
 
     waiting = deal.escrow_transactions.filter(
         status=EscrowTransactionStatus.PENDING, created_at__lt=now - CONFIRMATION_DEADLINE

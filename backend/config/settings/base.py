@@ -194,6 +194,17 @@ FIELD_ENCRYPTION_KEY = env("FIELD_ENCRYPTION_KEY", default="")
 BUYER_FEE_CENTS = env.int("BUYER_FEE_CENTS", default=9900)
 SELLER_FEE_CENTS = env.int("SELLER_FEE_CENTS", default=9900)
 
+# --- Deal rules the owner set (CLAUDE.md D18, D19). Read only through
+# apps/deals/rules.py, like the fees above. ---
+# After both confirm the handoff, the buyer has this long to report a
+# problem. If they don't, escrow releases the money to the seller on its
+# own. Locked into each DealTerms version when it's proposed, so changing
+# it never changes a deal someone already agreed to.
+INSPECTION_WINDOW_HOURS = env.int("INSPECTION_WINDOW_HOURS", default=48)
+# How many identity checks a person gets on one deal when the provider
+# asks for another try (a blurry photo, say). Running out cancels the deal.
+IDENTITY_MAX_ATTEMPTS = env.int("IDENTITY_MAX_ATTEMPTS", default=3)
+
 # --- Adapter selection (CLAUDE.md section 4 and D10). Business logic
 # never imports a provider directly, it asks a factory function for
 # whichever adapter is selected here. ---

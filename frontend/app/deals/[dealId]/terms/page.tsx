@@ -113,6 +113,11 @@ export default function TermsPage() {
                 </CardHeader>
                 <CardContent className="flex flex-col gap-4">
                   <FeeBreakdown terms={terms} role={deal.my_role} />
+                  <p className="text-sm text-muted-foreground">
+                    After you both confirm the handoff, the buyer has {terms.inspection_window_hours} hours to release
+                    the funds or report a problem with the title, the VIN, or the mileage. If they do neither, the funds
+                    release to the seller automatically.
+                  </p>
                   {terms.handoff_details && (
                     <div className="text-sm">
                       <p className="font-medium">Handoff</p>

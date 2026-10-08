@@ -17,6 +17,8 @@ from apps.payments.models import EscrowTransactionKind, EscrowTransactionStatus
 
 from ..invites import invite_url
 from ..models import Deal, DealParty, DealRole, OdometerStatus
+from ..rules import get_identity_max_attempts
+from ..services import HANDOFF_PROBLEM_REASONS
 from ..states import TERMINAL_STATES, DealState
 from .actions import ALL_ACTIONS, available_actions
 
@@ -45,7 +47,13 @@ class PartySerializer(serializers.Serializer):
     # to meet in person, but their full legal name only appears on the
     # signed documents.
     first_name = serializers.CharField(allow_null=True)
-    identity_status = serializers.ChoiceField(choices=["not_started", "pending", "verified", "rejected"])
+    # needs_retry and rejected are only ever shown to the person
+    # themselves. The other side never learns why a check didn't pass
+    # (CLAUDE.md D19), they see not_started.
+    identity_status = serializers.ChoiceField(choices=["not_started", "pending", "verified", "needs_retry", "rejected"])
+    # How many more identity checks this person gets on this deal. Only
+    # for yourself, null for the other person.
+    identity_attempts_left = serializers.IntegerField(allow_null=True)
 
 
 class TermsSerializer(serializers.Serializer):
@@ -57,6 +65,7 @@ class TermsSerializer(serializers.Serializer):
     total_due_from_buyer_cents = serializers.IntegerField()
     seller_proceeds_cents = serializers.IntegerField()
     handoff_details = serializers.CharField(allow_blank=True)
+    inspection_window_hours = serializers.IntegerField()
     accepted_by_buyer = serializers.BooleanField()
     accepted_by_seller = serializers.BooleanField()
     created_at = serializers.DateTimeField()
@@ -97,6 +106,16 @@ class HandoffSerializer(serializers.Serializer):
 class ReleaseSerializer(serializers.Serializer):
     buyer_approved = serializers.BooleanField()
     escrow_confirmed = serializers.BooleanField()
+    # The end of the inspection window (CLAUDE.md D18), null until both
+    # confirm the handoff. The UI counts down to it.
+    release_due_at = serializers.DateTimeField(allow_null=True)
+    # The window ended with no problem reported and escrow was asked to
+    # release, nobody tapped anything.
+    auto_release_requested = serializers.BooleanField()
+    # After a problem reported once the car changed hands: the seller
+    # confirmed the car, keys, and title are back, so escrow is returning
+    # the buyer's money.
+    seller_confirmed_return = serializers.BooleanField()
 
 
 class DealDetailSerializer(serializers.Serializer):
@@ -162,7 +181,7 @@ def _title_check(deal: Deal) -> dict | None:
     return {"passed": check.passed, "has_lien": check.has_lien, "maryland_title": check.maryland_title}
 
 
-def _identity_status(party: DealParty) -> str:
+def _identity_status(party: DealParty, is_me: bool) -> str:
     if party.identity_verified_at is not None:
         return "verified"
     latest = party.verification_requests.order_by("-created_at").first()
@@ -170,18 +189,25 @@ def _identity_status(party: DealParty) -> str:
         return "not_started"
     if latest.status == VerificationStatus.PENDING:
         return "pending"
-    if latest.status == VerificationStatus.REJECTED:
+    # Why someone's check didn't pass is theirs alone (CLAUDE.md D19).
+    if is_me and latest.status == VerificationStatus.RETRY:
+        return "needs_retry"
+    if is_me and latest.status == VerificationStatus.REJECTED:
         return "rejected"
     return "not_started"
 
 
 def _party(party: DealParty, me: DealParty) -> dict:
+    is_me = party.pk == me.pk
     return {
         "role": party.role,
-        "is_me": party.pk == me.pk,
+        "is_me": is_me,
         "joined": party.user_id is not None,
         "first_name": party.user.get_short_name() if party.user else None,
-        "identity_status": _identity_status(party),
+        "identity_status": _identity_status(party, is_me),
+        "identity_attempts_left": (
+            max(0, get_identity_max_attempts() - party.verification_requests.count()) if is_me else None
+        ),
     }
 
 
@@ -198,6 +224,7 @@ def _terms(deal: Deal) -> dict | None:
         "total_due_from_buyer_cents": terms.total_due_from_buyer_cents,
         "seller_proceeds_cents": terms.seller_proceeds_cents,
         "handoff_details": terms.handoff_details,
+        "inspection_window_hours": terms.inspection_window_hours,
         "accepted_by_buyer": terms.accepted_by_buyer_at is not None,
         "accepted_by_seller": terms.accepted_by_seller_at is not None,
         "created_at": terms.created_at,
@@ -267,6 +294,9 @@ def build_deal_detail(deal: Deal, party: DealParty, user) -> dict:
         "release": {
             "buyer_approved": deal.buyer_approved_release_at is not None,
             "escrow_confirmed": deal.escrow_release_confirmed,
+            "release_due_at": deal.release_due_at,
+            "auto_release_requested": deal.auto_release_requested_at is not None,
+            "seller_confirmed_return": deal.seller_confirmed_return_at is not None,
         },
         "available_actions": available_actions(deal, party),
     }
@@ -360,3 +390,8 @@ class SignDocumentSerializer(serializers.Serializer):
 
 class DisputeSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=2000)
+    # Required once both confirmed the handoff, and only then (CLAUDE.md
+    # D18): the sale is as-is, so the buyer picks what doesn't match.
+    reason_code = serializers.ChoiceField(
+        choices=list(HANDOFF_PROBLEM_REASONS.items()), required=False, allow_blank=True, default=""
+    )

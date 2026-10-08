@@ -243,11 +243,43 @@ class DealViewSet(viewsets.ViewSet):
     @extend_schema(request=s.DisputeSerializer, responses=s.DealDetailSerializer)
     @action(detail=True, methods=["post"])
     def dispute(self, request, pk=None):
-        deal, _party = self._deal_and_party(pk)
+        deal, party = self._deal_and_party(pk)
         data = s.DisputeSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        services.dispute_deal(deal=deal, actor=request.user, reason=data.validated_data["reason"])
+        services.report_problem(
+            deal=deal,
+            party=party,
+            reason=data.validated_data["reason"],
+            reason_code=data.validated_data["reason_code"],
+            actor=request.user,
+        )
         return Response(self._detail(pk))
+
+    @extend_schema(request=None, responses=s.DealDetailSerializer, parameters=[IDEMPOTENCY_HEADER])
+    @action(detail=True, methods=["post"], url_path="confirm-return")
+    def confirm_return(self, request, pk=None):
+        """The seller confirms the car, keys, and title are back, which
+        asks escrow to return the buyer's money (CLAUDE.md D18). A money
+        action, so step-up and an idempotency key, like release."""
+        deal, party = self._deal_and_party(pk)
+        if party.role != DealRole.SELLER:
+            raise PermissionDenied("Only the seller confirms the car is back.")
+        key = _idempotency_key(request)
+
+        def compute():
+            require_step_up(session=request.session, deal_id=deal.id)
+            services.confirm_return(deal=deal, actor=request.user, ip_address=client_ip(request))
+            return self._detail(pk)
+
+        return Response(
+            run_idempotent(
+                user=request.user,
+                action=f"deals.confirm_return:{deal.id}",
+                key=key,
+                request_data=request.data,
+                compute=compute,
+            )
+        )
 
 
 class ClaimInviteViewSet(viewsets.ViewSet):

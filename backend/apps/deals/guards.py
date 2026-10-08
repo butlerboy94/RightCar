@@ -99,8 +99,14 @@ def guard_handoff_confirmed(deal: Deal) -> None:
 
 
 def guard_funds_released(deal: Deal) -> None:
-    if deal.buyer_approved_release_at is None:
-        raise GuardError("The buyer must approve release with step-up authentication first.")
+    # Two ways to release (CLAUDE.md D18): the buyer's own tap with
+    # step-up, or the inspection window ending with no problem reported.
+    if deal.buyer_approved_release_at is None and deal.auto_release_requested_at is None:
+        raise GuardError(
+            "The buyer must approve release with step-up authentication, or the inspection window must end, first."
+        )
+    if not deal.handed_over:
+        raise GuardError("Funds are only released after both parties confirmed the handoff.")
     if not deal.escrow_release_confirmed:
         raise GuardError("Escrow has not confirmed the release yet.")
 
@@ -142,6 +148,10 @@ def guard_disputed(deal: Deal) -> None:
 def guard_refunded(deal: Deal) -> None:
     if not deal.escrow_refund_confirmed:
         raise GuardError("Escrow has not confirmed the refund yet.")
+    # Once the car changed hands, the buyer never gets the money back
+    # while keeping the car (CLAUDE.md D18).
+    if deal.handed_over and deal.seller_confirmed_return_at is None:
+        raise GuardError("The seller must confirm the car, keys, and title are back before the buyer is refunded.")
 
 
 GUARDS: dict[str, Callable[[Deal], None]] = {

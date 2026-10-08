@@ -14,6 +14,7 @@ const party = (overrides: Partial<Party> = {}): Party => ({
   joined: true,
   first_name: "Bea",
   identity_status: "not_started",
+  identity_attempts_left: 3,
   ...overrides,
 });
 

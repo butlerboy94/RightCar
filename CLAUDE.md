@@ -201,12 +201,27 @@ This section records every major decision, including the ones we changed. Read i
   - Invite links expire after 7 days (`apps/deals/invites.py`). A saved invite should outlive the token, so the list stores the deal and party it points to, not the link.
   - The list should show only what the preview shows, and re-check the deal's state each time it's opened.
 
-### D18. Ops can refund the buyer, never pay the seller
+### D18. Ops can refund the buyer, never pay the seller (changed: the inspection window)
 
-- **Decision:** the ops tools (build step 9, `apps/ops/`) can hold a deal (open a dispute), ask escrow to return the buyer's money (refund), cancel or expire an unfunded deal, and add notes. There is no ops action that releases money to the seller. Release always takes the buyer's own tap with step-up auth, because "the customer is in control" (section 1) and a release can't be undone.
-- **What that means for disputes:** a dispute raised after both parties confirmed the handoff can end either way: ops refunds the buyer, or the buyer releases after all (the release button comes back for them, `apps/deals/api/actions.py`). A dispute raised before the handoff can only end in a refund, because the car and documents never changed hands. The state graph has no way back from `disputed` to `funded`, so a pair who still want the sale start a new deal.
+- **Original decision:** the ops tools (build step 9, `apps/ops/`) can hold a deal (open a dispute), ask escrow to return the buyer's money (refund), cancel or expire an unfunded deal, and add notes. There is no ops action that releases money to the seller. Release always took the buyer's own tap with step-up auth, because "the customer is in control" (section 1) and a release can't be undone.
+- **Why it changed (owner, 2026-10-08):** after the handoff the buyer has the car, the keys, and the signed title, and the money sits in escrow. A buyer who simply never released, and never returned the car, left the seller with neither, with no end date. No dispute process would ever start, because nobody opened a dispute.
+- **Final decision: a 48-hour inspection window, then automatic release.** This is how escrow companies handle it (Escrow.com's inspection period works the same way).
+  - When both confirm the handoff, the window starts (`Deal.release_due_at`). Its length is locked into each `DealTerms` version when it's proposed (`inspection_window_hours`, from the `INSPECTION_WINDOW_HOURS` setting), and the terms, fund, and release screens say so up front, so it's never a surprise.
+  - During the window the buyer can release early (their tap, step-up), or report a problem. After the handoff only the buyer can report one, and only one of three reasons counts, because a private sale is as-is: a title problem, a VIN that doesn't match, or mileage that doesn't match the odometer disclosure (`HANDOFF_PROBLEM_REASONS` in `apps/deals/services.py`).
+  - If the buyer does neither, `release_due_deals` (`apps/deals/tasks.py`, Celery beat every 5 minutes) asks escrow to release. Silence is acceptance. The deal records `auto_release_requested_at`, and `guard_funds_released` accepts either that or the buyer's approval.
+  - Once escrow has been asked to release, by either route, nobody can dispute the deal any more.
+- **How a problem after the handoff ends:** the buyer releases after all, or the buyer returns the car, keys, and title and **the seller confirms the return in the app** (step-up, `confirm_return`), which asks escrow to refund the buyer. The buyer never gets the money back while keeping the car: `guard_refunded` refuses a refund after the handoff until the seller confirmed the return, and ops's refund button refuses too. A problem raised before the handoff still ends only in an ops refund, because the car never changed hands. The state graph has no way back from `disputed` to `funded`, so a pair who still want the sale start a new deal.
+- **What still holds:** ops can never release money to the seller and never decides who gets paid. The rules both people agreed to in the terms do.
 - **Every ops action needs a note**, which lands on the deal's event log with the ops person as the actor, plus Django's admin history. Each action has its own permission, granted by the "Ops" group (D16).
-- **Open:** what happens when a buyer won't release and the seller says they're owed (section 18).
+- **Open (section 18):** whether an automatic release disclosed up front is fine in Maryland, how a signed title is undone when the car goes back, and the escalation path when the buyer neither releases nor returns the car.
+
+### D19. A failed identity check: retry, then cancel
+
+- **Decision (owner, 2026-10-08):** the identity provider answers approved, needs another try (a blurry photo, glare, a timed-out session), or declined. After "needs another try" the person can run the check again, up to 3 checks per person per deal (`IDENTITY_MAX_ATTEMPTS`). A decline, or running out of tries, cancels the deal automatically (`apps/identity/services.py`).
+- **Why:** cancelling on the first failure would kill real deals over a blurry photo. Sending every failure to ops would put a person in the loop of every deal, which a solo founder can't staff. Identity checks happen before funding, so no money or fee is ever involved.
+- **Privacy:** the other person only learns the deal was cancelled, never why. The API (`identity_status`) and the assistant's context show a failed check only to the person themselves.
+- **Demo:** the mock check passes, unless the email has `+idretry` or `+iddecline` in it (`apps/identity/adapters/mock.py`).
+- **Open (section 18):** what a person whose check was declined can do next.
 
 ---
 
@@ -334,7 +349,7 @@ Each partner has a base interface (`adapters/base.py`), a mock (`adapters/mock.p
 | `funded` | Escrow partner confirmed the buyer's funds are held |
 | `documents_signed` | At handoff, odometer recorded, bill of sale and odometer disclosure signed by both |
 | `handoff_confirmed` | Both parties confirmed the car and keys changed hands |
-| `funds_released` | Buyer approved release with step-up auth, and escrow confirmed release |
+| `funds_released` | Buyer approved release with step-up auth (or the inspection window ended with no problem reported, D18), and escrow confirmed release |
 | `closed` | Ledger balanced, fees recorded, deal complete. The buyer checklist continues separately. |
 
 Side states:
@@ -378,12 +393,12 @@ Note: once funds are in escrow, a deal can no longer be simply "cancelled." It m
 | to `funded` | Escrow webhook | Buyer initiated funding with step-up auth, amount equals agreed total |
 | to `documents_signed` | Second signature | Odometer recorded, both signatures on both documents, document hashes stored |
 | to `handoff_confirmed` | Second confirmation | Both parties confirmed |
-| to `funds_released` | Escrow webhook | Buyer approved release with step-up auth. From `disputed`, only if both parties had confirmed the handoff (D18) |
+| to `funds_released` | Escrow webhook | Buyer approved release with step-up auth, or the inspection window ended with no problem reported (`release_due_deals`, D18). Both parties confirmed the handoff. From `disputed`, only by the buyer's own approval |
 | to `closed` | System task (`deals.close` outbox message, queued by the move to `funds_released`) | Ledger transaction balanced, fees posted |
 | to `cancelled` | Either party | State is before `funded` |
 | to `expired` | Scheduled task | Timeout for the current state passed |
-| to `disputed` | Either party or ops | State is `funded`, `documents_signed`, or `handoff_confirmed` |
-| to `refunded` | Escrow webhook after ops or cancellation path | Refund confirmed by escrow partner |
+| to `disputed` | Either party or ops | State is `funded`, `documents_signed`, or `handoff_confirmed`, and escrow hasn't been asked to release. From `handoff_confirmed`, a party report comes only from the buyer, inside the inspection window, with a reason from the list (D18) |
+| to `refunded` | Escrow webhook, after an ops refund (before the handoff) or the seller confirming the car is back (after it, D18) | Refund confirmed by escrow partner. After the handoff, the seller confirmed the return |
 
 ### 6.4 Rules for changing the state machine
 
@@ -412,7 +427,7 @@ Note: once funds are in escrow, a deal can no longer be simply "cancelled." It m
 
 ## 8. Security rules
 
-- **Step-up authentication** is required before funding and before releasing funds. Passkey first, TOTP fallback, SMS last resort. A successful step-up is valid for 5 minutes and only for that deal.
+- **Step-up authentication** is required before funding, before releasing funds, and before the seller confirms a returned car (which refunds the buyer, D18). Passkey first, TOTP fallback, SMS last resort. A successful step-up is valid for 5 minutes and only for that deal.
 - **Never store ID images, SSNs, or full bank details.** The identity provider and escrow partner hold those. We store their reference IDs and results.
 - **Encrypt sensitive fields** we do keep (names, addresses, phone numbers, dates of birth) at the application level, using the helper in `apps/core/encryption.py`.
 - **Documents are private.** Encrypted by the application before they reach object storage, accessed only through signed links that expire in 15 minutes, generated per request after a permission check, bound to the user they were issued to, and re-checked when opened. Every read re-verifies the document's SHA-256 before serving it. See D14 and `apps/documents/storage.py`.
@@ -521,7 +536,7 @@ rightcar/
 │   ├── BUILD_LOG.md               # Dated log of changes and errors, updated every session (section 20)
 │   ├── maryland/
 │   │   └── sources.md            # Official sources for every Maryland rule and fee
-│   ├── runbooks/                 # Ops guides, start at README.md: stuck-deal, dispute, failed-integration, flagged-vehicle, reconciliation, plus phone-testing
+│   ├── runbooks/                 # Ops guides, start at README.md: stuck-deal, dispute, failed-integration, flagged-vehicle, reconciliation, identity-check, plus phone-testing
 │   └── security/                 # Written security program, incident response plan
 │
 ├── backend/
@@ -574,11 +589,12 @@ rightcar/
 │       │   ├── guards.py         # Guard checks for each transition (section 6.3)
 │       │   ├── transitions.py    # transition(): the ONLY way to change deal state
 │       │   ├── services.py       # Use cases: create deal, invite, accept terms, cancel, etc.
-│       │   ├── tasks.py          # Expiration checks and other scheduled work
+│       │   ├── rules.py          # Deal rules from settings: the inspection window and identity tries (D18, D19)
+│       │   ├── tasks.py          # release_due_deals (the inspection window, D18), expiration later
 │       │   ├── admin.py          # Read-only event log, safe ops actions that call transition()
 │       │   ├── invites.py        # Signed 7-day invite links, invite_preview() (works signed out, D17), claim_invite()
 │       │   ├── api/              # /api/deals/ and /api/invites/: actions.py (available_actions, what the caller can do now), serializers.py (build_deal_detail), views.py, urls.py
-│       │   └── tests/            # factories.py, builders.py, test_states.py, test_guards.py, test_transitions.py, test_transition_edges.py, test_services.py, test_api.py (a full deal over HTTP), test_dispute_release.py
+│       │   └── tests/            # factories.py, builders.py, test_states.py, test_guards.py, test_transitions.py, test_transition_edges.py, test_services.py, test_api.py (a full deal over HTTP), test_dispute_release.py, test_inspection_window.py
 │       │
 │       ├── payments/             # Escrow and ledger
 │       │   ├── models.py         # LedgerAccount, LedgerTransaction, LedgerEntry, EscrowTransaction, ReconciliationIssue
@@ -672,7 +688,8 @@ rightcar/
     │   │       ├── terms/        # Review and accept terms
     │   │       ├── fund/         # Buyer funds escrow (step-up auth)
     │   │       ├── handoff/      # Odometer, signing, handoff confirmation
-    │   │       ├── release/      # Buyer releases funds (step-up auth)
+    │   │       ├── release/      # Buyer releases funds (step-up auth), with the inspection window countdown
+│   │       ├── return/       # Seller confirms the car is back after a problem, refunding the buyer (step-up auth, D18)
     │   │       └── assistant/    # The assistant for this deal ("Ask about this deal" on the overview)
     │   ├── checklist/[dealId]/   # Maryland titling checklist and interview
     │   ├── assistant/            # The assistant for general questions about RightCar
@@ -723,6 +740,8 @@ rightcar/
 | Change invite links | `backend/apps/deals/invites.py` |
 | Change fee amounts | Settings (`BUYER_FEE_CENTS`, `SELLER_FEE_CENTS`) in `backend/config/settings/base.py` or env vars |
 | Change fee logic | `backend/apps/payments/fees.py` |
+| Change the inspection window or identity tries | `INSPECTION_WINDOW_HOURS`, `IDENTITY_MAX_ATTEMPTS` (settings or env vars), read through `backend/apps/deals/rules.py` |
+| Change what a buyer can report after the handoff | `HANDOFF_PROBLEM_REASONS` in `backend/apps/deals/services.py` and `HANDOFF_PROBLEM_LABELS` in `frontend/lib/deal-actions.ts` |
 | Record a new kind of money movement | `backend/apps/payments/ledger.py` plus tests that it balances |
 | Swap the escrow provider | Add an adapter in `backend/apps/payments/adapters/`, select it in settings |
 | Swap the identity provider | `backend/apps/identity/adapters/`, select it in settings |
@@ -784,6 +803,8 @@ All variables are listed in `.env.example`. Never commit real values.
 | `WEBAUTHN_RP_ID` | Passkey relying party ID (the domain) |
 | `AUTH_THROTTLE_RATE` | Rate limit on every endpoint that checks a sign-in code or passkey. Default `20/min` |
 | `BUYER_FEE_CENTS` | Default `9900` |
+| `INSPECTION_WINDOW_HOURS` | How long the buyer has after the handoff to release or report a problem before the money releases on its own (D18). Locked into each terms version. Default `48` |
+| `IDENTITY_MAX_ATTEMPTS` | Identity checks per person per deal before the deal is cancelled (D19). Default `3` |
 | `SELLER_FEE_CENTS` | Default `9900` |
 | `IDENTITY_ADAPTER` | `mock` or `persona` |
 | `TITLE_ADAPTER` | `mock` or `vinaudit` |
@@ -889,8 +910,10 @@ Checkboxes for these items are tracked in `README.md` (so there is one place pro
 - **SMS step-up.** D8 allows SMS as a last resort. Not built, because no SMS adapter exists yet.
 - **Invite delivery.** RightCar doesn't send invite links itself yet. The creator sends them from their own phone ("Text it" and "Email it" open Messages or Mail with the invite filled in, `frontend/lib/invite-message.ts`). Real sending waits on the SMS and email adapters in `apps/notifications/`.
 - **Per-state timeout durations.** How long an unresponsive deal sits in each state (`created`, `invited`, and so on) before it auto-expires is not defined anywhere yet. Needed before `apps/deals/tasks.py`'s expiration sweep can be written and scheduled in `config/celery.py`'s `beat_schedule`. Until then, ops sees deals with no progress in 3 days (`apps/ops/attention.py`) and expires them by hand.
-- **Disputes the buyer won't release.** When a dispute after the handoff ends with the buyer refusing to release and the seller saying they're owed, RightCar can't decide it or release for the buyer (D18). What's the escalation path: the escrow partner's own dispute process, mediation, something in the terms of service? Ask the attorney and the escrow partner.
-- **Rejected identity check.** What happens to a deal when a party fails identity verification isn't decided (a TODO in `apps/identity/services.py`), so it has no ops runbook yet.
+- **Automatic release (D18).** Is releasing the buyer's money automatically when the 48-hour inspection window ends, disclosed in the terms both accept, fine in Maryland? Is 48 hours the right length? Ask the attorney, and check the chosen escrow partner supports a timed release.
+- **Undoing a sale after the handoff (D18).** When the buyer returns the car after a problem, the title was already signed over (and maybe taken to the MVA). What paperwork reverses it? Ask the attorney.
+- **A buyer who neither releases nor returns the car (D18).** After a problem reported inside the window, the money stays held. The intended escalation is the escrow partner's own dispute process, with outside arbitration in the terms of service as the fallback. Confirm with the attorney and the escrow partner.
+- **After a declined identity check (D19).** Can that person start or join other deals? Should support be able to review a decline?
 
 ### Maryland facts to verify with official sources (MVA, Maryland Code)
 

@@ -1,6 +1,7 @@
 // The buyer funds escrow. The money goes to the licensed escrow partner,
 // never to RightCar or the seller, and stays there until the buyer
-// releases it at the handoff (CLAUDE.md D3). A money action: step-up and
+// releases it after the handoff, or the inspection window ends (CLAUDE.md
+// D3, D18). A money action: step-up and
 // an idempotency key, both handled by <MoneyAction>.
 "use client";
 
@@ -27,7 +28,9 @@ export default function FundPage() {
               <CardTitle>Fund escrow</CardTitle>
               <CardDescription>
                 Your money goes to a licensed escrow company, not to the seller and not to RightCar. It stays there
-                until you meet, sign, and confirm you have the car and keys.
+                until you meet, sign, confirm you have the car and keys, and release it. If you don&apos;t release it
+                or report a problem within {terms.inspection_window_hours} hours of the handoff, it releases to the
+                seller automatically.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">

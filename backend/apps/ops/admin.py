@@ -161,8 +161,11 @@ class OpsDealAdmin(admin.ModelAdmin):
                     "odometer_status",
                     "buyer_confirmed_handoff_at",
                     "seller_confirmed_handoff_at",
+                    "release_due_at",
                     "buyer_approved_release_at",
+                    "auto_release_requested_at",
                     "escrow_release_confirmed",
+                    "seller_confirmed_return_at",
                     "escrow_refund_confirmed",
                 ]
             },

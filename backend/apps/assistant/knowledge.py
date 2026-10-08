@@ -29,15 +29,27 @@ STATE_EXPLANATIONS: dict[str, str] = {
         "Both parties signed the bill of sale and the odometer disclosure. Next, both confirm the car and "
         "keys changed hands."
     ),
-    DealState.HANDOFF_CONFIRMED: "Both parties confirmed the handoff. Next, the buyer approves releasing the money to the seller.",
-    DealState.FUNDS_RELEASED: "The buyer approved the release and escrow confirmed it. The deal closes automatically a moment later.",
+    DealState.HANDOFF_CONFIRMED: (
+        "Both parties confirmed the handoff, and the inspection window is running. The buyer can release the "
+        "money to the seller now, or report a problem with the title, VIN, or mileage before the window ends. "
+        "If the buyer does neither, escrow releases the money to the seller automatically when the window ends."
+    ),
+    DealState.FUNDS_RELEASED: (
+        "Escrow confirmed the release, either because the buyer approved it or because the inspection window "
+        "ended with no problem reported. The deal closes automatically a moment later."
+    ),
     DealState.CLOSED: (
         "The deal is complete and the fees were collected. The buyer can now follow the Maryland titling "
         "and registration checklist."
     ),
     DealState.CANCELLED: "The deal was cancelled before any money was funded. No fees were charged.",
     DealState.EXPIRED: "The deal expired because it didn't move forward in time. No fees were charged.",
-    DealState.DISPUTED: "A problem was raised after funding. The money stays held in escrow while RightCar's team reviews it.",
+    DealState.DISPUTED: (
+        "A problem was raised after funding. The money stays held in escrow while RightCar's team reviews it. "
+        "If it was raised after the car changed hands, it ends one of two ways: the buyer releases the money "
+        "after all, or the buyer returns the car, keys, and title, the seller confirms it, and escrow returns "
+        "the buyer's money."
+    ),
     DealState.REFUNDED: "Escrow returned the buyer's money. No fees were charged.",
 }
 
@@ -55,11 +67,20 @@ ACTION_EXPLANATIONS: dict[str, str] = {
     actions.CONFIRM_HANDOFF: "Confirm that the car and keys changed hands.",
     actions.APPROVE_RELEASE: (
         "Release the money held in escrow to the seller. You'll confirm it's you with a passkey or "
-        "authenticator code first. This can't be undone."
+        "authenticator code first. This can't be undone. If you don't, it releases automatically when the "
+        "inspection window ends, unless you report a problem first."
+    ),
+    actions.CONFIRM_RETURN: (
+        "Confirm the buyer gave back the car, keys, and title. Escrow then returns the buyer's money. You'll "
+        "confirm it's you with a passkey or authenticator code first."
     ),
     actions.START_CHECKLIST: "Answer a few questions to get your personal Maryland titling and registration checklist.",
     actions.CANCEL: "Cancel the deal. This is only possible before the buyer funds escrow, and no fees are charged.",
-    actions.DISPUTE: "Report a problem. The money stays held in escrow while RightCar's team reviews it.",
+    actions.DISPUTE: (
+        "Report a problem. The money stays held in escrow while RightCar's team reviews it. After the handoff, "
+        "only the buyer can, only before the inspection window ends, and only for a problem with the title, "
+        "the VIN, or the mileage, because a private sale is as-is."
+    ),
 }
 
 DOCUMENT_EXPLANATIONS: dict[str, str] = {
@@ -86,7 +107,7 @@ ODOMETER_STATUS_EXPLANATIONS: dict[str, str] = {
 # number here is filled in by context.py from our own code, never typed.
 HOW_RIGHTCAR_WORKS = [
     "RightCar helps a buyer and a seller who already found each other complete a private car sale in Maryland.",
-    "RightCar never owns the car and never holds the money. A licensed escrow partner holds the buyer's money until the buyer releases it.",
+    "RightCar never owns the car and never holds the money. A licensed escrow partner holds the buyer's money until the buyer releases it, or until the inspection window after the handoff ends with no problem reported.",
     "The buyer and the seller each pay a flat RightCar fee, and only when the deal completes. There's no fee if the deal is cancelled, expires, or is refunded.",
     "Money actions (funding and releasing) always need the person to confirm it's them with a passkey or an authenticator code.",
     "RightCar checks the vehicle's title history and verifies both people's identities. These checks lower the risk, but they are not a promise about the car.",

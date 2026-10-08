@@ -20,6 +20,7 @@ def make_deal_and_terms(price_cents=2_500_000, buyer_fee_cents=9_900, seller_fee
         price_cents=price_cents,
         buyer_fee_cents=buyer_fee_cents,
         seller_fee_cents=seller_fee_cents,
+        inspection_window_hours=48,
     )
     return deal, terms
 

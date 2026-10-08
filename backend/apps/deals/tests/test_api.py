@@ -462,3 +462,39 @@ def test_invite_preview_for_a_cancelled_deal():
 def test_invite_preview_rejects_a_bad_link():
     assert APIClient().get("/api/invites/preview/?token=nope").status_code == 409
     assert APIClient().get("/api/invites/preview/").status_code == 400
+
+
+# --- The inspection window over HTTP (CLAUDE.md D18) ---
+
+
+def test_after_the_handoff_the_buyer_reports_with_a_reason_from_the_list():
+    deal, _terms, buyer, _seller = _people_on("handoff_confirmed")
+    shown = _deal(buyer, deal.id)
+    assert shown["release"]["release_due_at"] is not None
+    assert shown["terms"]["inspection_window_hours"] == 48
+
+    refused = buyer.post(f"/api/deals/{deal.id}/dispute/", {"reason": "Changed my mind"})
+    assert refused.status_code == 409
+    deal_json = _ok(
+        buyer.post(f"/api/deals/{deal.id}/dispute/", {"reason": "Title is salvage", "reason_code": "title_problem"})
+    )
+    assert deal_json["state"] == DealState.DISPUTED
+
+
+def test_the_seller_confirms_the_return_with_a_step_up():
+    deal, _terms, buyer, seller = _people_on("handoff_confirmed")
+    _ok(buyer.post(f"/api/deals/{deal.id}/dispute/", {"reason": "VIN plate differs", "reason_code": "vin_mismatch"}))
+    assert "confirm_return" in _deal(seller, deal.id)["available_actions"]
+
+    buyer.step_up(deal.id)
+    not_seller = buyer.post(f"/api/deals/{deal.id}/confirm-return/", HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()))
+    assert not_seller.status_code == 403
+
+    key = str(uuid.uuid4())
+    refused = seller.post(f"/api/deals/{deal.id}/confirm-return/", HTTP_IDEMPOTENCY_KEY=key)
+    assert refused.json()["code"] == "step_up_required"
+    seller.step_up(deal.id)
+    deal_json = _ok(seller.post(f"/api/deals/{deal.id}/confirm-return/", HTTP_IDEMPOTENCY_KEY=key))
+    assert deal_json["release"]["seller_confirmed_return"] is True
+    drain_outbox()
+    assert _deal(buyer, deal.id)["state"] == DealState.REFUNDED

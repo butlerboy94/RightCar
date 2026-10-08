@@ -3,6 +3,7 @@
 // available (apps/deals/api/actions.py), this file only decides how
 // they look. Adding an action there means adding it here too, and the
 // Record type below makes TypeScript insist on it.
+import type { Schemas } from "@/lib/api/client";
 import type { DealAction } from "@/lib/api/deals";
 
 export type ActionRoute =
@@ -12,6 +13,7 @@ export type ActionRoute =
   | "fund"
   | "handoff"
   | "release"
+  | "return"
   | "checklist";
 
 interface ActionInfo {
@@ -68,6 +70,11 @@ export const DEAL_ACTIONS: Record<DealAction, ActionInfo> = {
     description: "Pay the seller from escrow.",
     route: "release",
   },
+  confirm_return: {
+    label: "Confirm the car is back",
+    description: "Confirm you have the car, keys, and title back, so escrow returns the buyer's money.",
+    route: "return",
+  },
   start_checklist: {
     label: "Title and register the car",
     description: "Your step-by-step Maryland MVA checklist.",
@@ -83,6 +90,15 @@ export const DEAL_ACTIONS: Record<DealAction, ActionInfo> = {
     description: "Pause the deal. The money stays in escrow while we review.",
     route: "overview",
   },
+};
+
+/** What a buyer can report once the car changed hands (CLAUDE.md D18).
+ * Keys match HANDOFF_PROBLEM_REASONS in backend/apps/deals/services.py,
+ * and the generated type makes TypeScript insist on all of them. */
+export const HANDOFF_PROBLEM_LABELS: Record<Schemas["ReasonCodeEnum"], string> = {
+  title_problem: "There's a problem with the title",
+  vin_mismatch: "The VIN on the car doesn't match the documents",
+  mileage_mismatch: "The mileage doesn't match the odometer disclosure",
 };
 
 /** Actions that are always on offer but never "your turn". */

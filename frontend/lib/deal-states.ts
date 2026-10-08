@@ -53,12 +53,13 @@ export const DEAL_STATE_DESCRIPTIONS: Record<AnyDealState, string> = {
   funded: "The escrow partner confirmed the buyer's funds are held.",
   documents_signed:
     "The odometer reading is recorded, and both parties signed the bill of sale and odometer disclosure.",
-  handoff_confirmed: "Both parties confirmed the car and keys changed hands.",
-  funds_released: "The buyer approved release and escrow confirmed it.",
+  handoff_confirmed:
+    "Both parties confirmed the car and keys changed hands. The buyer has until the end of the inspection window to release the funds or report a problem.",
+  funds_released: "Escrow released the funds to the seller.",
   closed: "The ledger is balanced and the deal is complete.",
   cancelled: "Either party cancelled before funding. No fees were charged.",
   expired: "A timeout passed without progress. No fees were charged.",
-  disputed: "A problem was raised. Funds stay held while ops reviews.",
+  disputed: "A problem was reported. Funds stay held in escrow while it's sorted out.",
   refunded: "Escrow returned the funds to the buyer. No fees were charged.",
 };
 

@@ -28,6 +28,7 @@ def make_funded_deal():
         price_cents=2_500_000,
         buyer_fee_cents=9_900,
         seller_fee_cents=9_900,
+        inspection_window_hours=48,
         # guard_funded requires both, skipping either reproduces a real
         # bug this fixture hit once: the deal silently never advances
         # and the only trace is InboundWebhook.processing_error.
@@ -55,8 +56,13 @@ def test_initiate_funding_reaches_funded():
 def test_request_release_reaches_funds_released_then_closes_itself():
     deal, _terms = make_funded_deal()
     deal.state = DealState.HANDOFF_CONFIRMED
+    # guard_funds_released checks both confirmed the handoff (D18).
+    deal.buyer_confirmed_handoff_at = "2026-01-01T00:00:00Z"
+    deal.seller_confirmed_handoff_at = "2026-01-01T00:00:00Z"
     deal.buyer_approved_release_at = "2026-01-01T00:00:00Z"
-    deal.save(update_fields=["state", "buyer_approved_release_at"])
+    deal.save(
+        update_fields=["state", "buyer_confirmed_handoff_at", "seller_confirmed_handoff_at", "buyer_approved_release_at"]
+    )
 
     request_release(deal=deal)
     drain_outbox()

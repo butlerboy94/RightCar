@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Deal } from "@/lib/api/deals";
 import { actionHref, DEAL_ACTIONS, primaryAction } from "@/lib/deal-actions";
-import { otherRole, waitingMessage } from "@/lib/deal-progress";
+import { formatTimeLeft, otherRole, waitingMessage } from "@/lib/deal-progress";
 import { finishedBadge, TERMINAL_STATES } from "@/lib/deal-states";
 import { safeNextPath } from "@/lib/navigation";
 
@@ -34,7 +34,13 @@ const baseDeal = {
   odometer: { reading_miles: null, status: "actual" },
   documents: [],
   handoff: { buyer_confirmed: false, seller_confirmed: false },
-  release: { buyer_approved: false, escrow_confirmed: false },
+  release: {
+    buyer_approved: false,
+    escrow_confirmed: false,
+    release_due_at: null,
+    auto_release_requested: false,
+    seller_confirmed_return: false,
+  },
 } as const satisfies Omit<Parameters<typeof waitingMessage>[0], "state">;
 
 function message(overrides: Partial<Parameters<typeof waitingMessage>[0]>) {
@@ -46,6 +52,10 @@ describe("waitingMessage", () => {
     expect(message({ state: "terms_agreed", my_role: "seller" })).toBe("Waiting for the buyer to fund escrow.");
     expect(message({ state: "funded", my_role: "buyer" })).toContain("seller to record the mileage");
     expect(message({ state: "handoff_confirmed", my_role: "seller" })).toContain("buyer to release");
+    const me = { role: "buyer", is_me: true, joined: true, first_name: "Bea", identity_attempts_left: 2 } as const;
+    expect(message({ state: "created", parties: [{ ...me, identity_status: "needs_retry" }] })).toContain(
+      "needs another try",
+    );
   });
 
   it("says when escrow is working rather than a person", () => {
@@ -78,6 +88,40 @@ describe("waitingMessage", () => {
   it("otherRole flips the side", () => {
     expect(otherRole("buyer")).toBe("seller");
     expect(otherRole("seller")).toBe("buyer");
+  });
+});
+
+describe("the inspection window (D18)", () => {
+  const now = new Date("2026-10-08T12:00:00Z");
+  const release = (overrides: Partial<Deal["release"]>) => ({ ...baseDeal.release, ...overrides });
+  const handedOver = { buyer_confirmed: true, seller_confirmed: true };
+
+  it("counts down without promising more time than is left", () => {
+    expect(formatTimeLeft("2026-10-10T11:30:00Z", now)).toBe("47 hours");
+    expect(formatTimeLeft("2026-10-08T13:30:00Z", now)).toBe("about an hour");
+    expect(formatTimeLeft("2026-10-08T12:12:00Z", now)).toBe("12 minutes");
+    expect(formatTimeLeft("2026-10-08T11:00:00Z", now)).toBe("less than a minute");
+  });
+
+  it("tells both people the money releases on its own", () => {
+    const due = release({ release_due_at: "2026-10-10T12:00:00Z" });
+    const deal = { ...baseDeal, state: "handoff_confirmed", release: due } as Parameters<typeof waitingMessage>[0];
+    expect(waitingMessage(deal, now)).toContain("automatically in 48 hours");
+    expect(waitingMessage({ ...deal, my_role: "seller" }, now)).toContain("release to you automatically");
+    const ended = { ...deal, release: release({ auto_release_requested: true }) };
+    expect(waitingMessage(ended, now)).toContain("inspection window ended");
+  });
+
+  it("explains how a problem after the handoff ends", () => {
+    const disputed = { ...baseDeal, state: "disputed", handoff: handedOver } as Parameters<typeof waitingMessage>[0];
+    expect(waitingMessage(disputed)).toContain("return the car, keys, and title");
+    expect(waitingMessage({ ...disputed, my_role: "seller" })).toContain("confirm it here");
+    const returned = { ...disputed, release: release({ seller_confirmed_return: true }) };
+    expect(waitingMessage(returned)).toContain("returning the buyer's money");
+  });
+
+  it("routes the seller's return step to its own screen", () => {
+    expect(actionHref("d1", DEAL_ACTIONS.confirm_return.route)).toBe("/deals/d1/return");
   });
 });
 
