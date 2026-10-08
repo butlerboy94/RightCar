@@ -20,6 +20,7 @@ Dated, running record of changes and errors encountered while building RightCar.
   - New ops queue: "Automatic release overdue".
   - Frontend: the window is explained on the terms, fund, and release screens. Release counts down. New `/deals/[id]/return` screen. The problem report picks a reason after the handoff. The waiting messages cover the window and the return.
 - Tests changed by the new rules: an ops test that disputed after the buyer approved release now expects the dispute to be refused (the money is already on its way). A ledger and escrow fixture that set state directly now also sets the handoff confirmations.
+- Step 10 decisions (owner): Render, Cloudflare R2 for documents, the mock assistant in the public demo, and Render's free subdomain. Recorded as D20 in CLAUDE.md.
 - Tests: 34 new backend (413 total), 4 new frontend (63 total). ruff, mypy, `makemigrations --check`, ESLint, and typecheck are clean. Ran `make types`. The dev database is migrated.
 
 ## 2026-10-02 (build step 9: ops tools)

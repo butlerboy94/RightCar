@@ -188,7 +188,7 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 - [ ] **Done when:** every "something went wrong" scenario has an admin path and a runbook
 
 ### 10. Portfolio deploy
-- [ ] Deployed to Render or Railway with mocks on
+- [ ] Deployed to Render with mocks on (documents on Cloudflare R2, mock assistant, free subdomain)
 - [ ] Clear "demo mode, no real money" banner
 - [ ] **Done when:** a public demo runs end to end
 

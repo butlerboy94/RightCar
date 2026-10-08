@@ -223,6 +223,15 @@ This section records every major decision, including the ones we changed. Read i
 - **Demo:** the mock check passes, unless the email has `+idretry` or `+iddecline` in it (`apps/identity/adapters/mock.py`).
 - **Open (section 18):** what a person whose check was declined can do next.
 
+### D20. Portfolio deploy: Render, R2, mock assistant, free subdomain
+
+- **Decision (owner, 2026-10-08), for build step 10:**
+  - **Host: Render**, not Railway. Docker services, managed Postgres and Redis (Key Value), and background workers for Celery.
+  - **Documents: Cloudflare R2.** Render's disks are wiped on every deploy unless a paid persistent disk is attached, and R2 is what `prod.py` already expects (D14). It only ever holds ciphertext.
+  - **The public demo's assistant runs on the mock** (`AI_ADAPTER=mock`). Free, and nobody on the internet can run up the Anthropic bill. The real client stays a settings change away.
+  - **Domain: Render's free `onrender.com` subdomain** to start. Passkeys are bound to that exact hostname (`WEBAUTHN_RP_ID`), so moving to a custom domain later means everyone registers a new passkey. Fine for a demo.
+- **Why mocks in production:** step 10's definition of done is a public demo with no real money. `is_demo_mode()` stays true while the identity, title, and escrow adapters are mocks, so the demo banner shows on every screen (section 17 rule 14).
+
 ---
 
 ## 4. Tech stack and reasoning
@@ -264,7 +273,7 @@ This section records every major decision, including the ones we changed. Read i
 | Piece | Choice | Why |
 |---|---|---|
 | Local | Docker Compose | One command runs Postgres, Redis, Django, Celery, and Next.js |
-| Portfolio deploy | Render or Railway (containers) | Simple, supports WeasyPrint dependencies |
+| Portfolio deploy | Render (containers), free subdomain, documents on Cloudflare R2 (D20) | Simple, supports WeasyPrint dependencies, runs Celery as background workers |
 | Launch deploy | AWS (ECS or similar) | Needed to meet FTC Safeguards Rule security requirements properly |
 | CI | GitHub Actions | Runs ruff, mypy, pytest, frontend lint, typecheck, and tests on every push |
 
@@ -864,7 +873,7 @@ Work through these in order. Each step should be finished, tested, and demoable 
    *Done when:* the assistant answers only from context and refuses to invent amounts or rules.
 9. **Ops tools.** Admin views and runbooks for stuck deals, disputes, and reconciliation.
    *Done when:* every "something went wrong" scenario has an admin path and a runbook.
-10. **Portfolio deploy.** Render or Railway, with mocks on.
+10. **Portfolio deploy.** Render, with mocks on (D20).
     *Done when:* a public demo runs end to end with a clear "demo mode, no real money" banner.
 
 ---
