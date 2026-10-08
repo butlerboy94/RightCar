@@ -33,6 +33,18 @@ WORKDIR /app
 COPY . .
 RUN pip install --upgrade pip && pip install ".[dev]"
 
+# The admin's CSS and JS, gathered into staticfiles/ for WhiteNoise to
+# serve in production (config/settings/prod.py). Done at build time with
+# no secrets in the image: BUILDING_IMAGE tells prod.py to skip its
+# "every secret is set" checks for this one command, and the throwaway
+# secret key below only exists while it runs. Local dev bind-mounts the
+# source over /app and uses runserver, which serves static files itself.
+RUN BUILDING_IMAGE=1 DJANGO_SECRET_KEY=collectstatic-only DJANGO_SETTINGS_MODULE=config.settings.prod \
+    python manage.py collectstatic --noinput
+
 EXPOSE 8000
 
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000"]
+# Production start: migrations, the Maryland rules, then gunicorn
+# (bin/start-web.sh). docker-compose.yml overrides this with runserver,
+# and the Celery services with their own commands.
+CMD ["sh", "bin/start-web.sh"]

@@ -205,6 +205,12 @@ INSPECTION_WINDOW_HOURS = env.int("INSPECTION_WINDOW_HOURS", default=48)
 # asks for another try (a blurry photo, say). Running out cancels the deal.
 IDENTITY_MAX_ATTEMPTS = env.int("IDENTITY_MAX_ATTEMPTS", default=3)
 
+# Signs the simulated webhooks the mock identity and escrow partners send
+# (apps/integrations/webhooks/ingest.py). A real secret in any deployed
+# environment, since the webhook endpoints are public (CLAUDE.md section
+# 8: webhook signatures are always verified, secrets live in env vars).
+MOCK_WEBHOOK_SECRET = env("MOCK_WEBHOOK_SECRET", default="mock-webhook-secret-for-local-dev")
+
 # --- Adapter selection (CLAUDE.md section 4 and D10). Business logic
 # never imports a provider directly, it asks a factory function for
 # whichever adapter is selected here. ---

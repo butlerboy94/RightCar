@@ -79,7 +79,11 @@ services:
         condition: service_healthy
 
   frontend:
-    build: ./frontend
+    # The dev stage of frontend/Dockerfile. The image's last stage is the
+    # production build Render runs (CLAUDE.md D20).
+    build:
+      context: ./frontend
+      target: dev
     restart: unless-stopped
     env_file: .env
     environment:

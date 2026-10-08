@@ -6,30 +6,30 @@ import json
 import pytest
 
 from apps.integrations.models import InboundWebhook
-from apps.integrations.webhooks.ingest import WebhookSignatureError, ingest_webhook
+from apps.integrations.webhooks.ingest import WebhookSignatureError, ingest_webhook, provider_secret
 from apps.integrations.webhooks.signatures import sign_payload, verify_signature
 
 pytestmark = pytest.mark.django_db
 
 
-def make_payload_and_signature(event_id="evt_1", secret="mock-identity-webhook-secret"):
+def make_payload_and_signature(event_id="evt_1", secret=None):
     payload = json.dumps({"event_id": event_id, "event_type": "test"}).encode()
-    return payload, sign_payload(payload, secret)
+    return payload, sign_payload(payload, secret or str(provider_secret("identity_mock")))
 
 
 def test_verify_signature_accepts_a_correct_signature():
     payload, signature = make_payload_and_signature()
-    assert verify_signature(payload, signature, "mock-identity-webhook-secret") is True
+    assert verify_signature(payload, signature, str(provider_secret("identity_mock"))) is True
 
 
 def test_verify_signature_rejects_a_wrong_signature():
     payload, _signature = make_payload_and_signature()
-    assert verify_signature(payload, "not-the-real-signature", "mock-identity-webhook-secret") is False
+    assert verify_signature(payload, "not-the-real-signature", str(provider_secret("identity_mock"))) is False
 
 
 def test_verify_signature_rejects_an_empty_signature():
     payload, _signature = make_payload_and_signature()
-    assert verify_signature(payload, "", "mock-identity-webhook-secret") is False
+    assert verify_signature(payload, "", str(provider_secret("identity_mock"))) is False
 
 
 def test_ingest_webhook_rejects_an_invalid_signature():

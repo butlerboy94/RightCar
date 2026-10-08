@@ -12,7 +12,7 @@ import json
 import uuid
 
 from apps.identity.models import VerificationRequest
-from apps.integrations.webhooks.ingest import PROVIDER_SECRETS, ingest_webhook
+from apps.integrations.webhooks.ingest import ingest_webhook, provider_secret
 from apps.integrations.webhooks.signatures import sign_payload
 
 from .base import IdentityAdapter
@@ -41,7 +41,7 @@ class MockIdentityAdapter(IdentityAdapter):
             "provider_reference": reference,
         }
         payload_bytes = json.dumps(payload).encode()
-        signature = sign_payload(payload_bytes, PROVIDER_SECRETS[PROVIDER_NAME])
+        signature = sign_payload(payload_bytes, str(provider_secret(PROVIDER_NAME)))
 
         # A real provider would call our /webhooks/identity_mock/
         # endpoint over HTTP, later, asynchronously. There is nothing

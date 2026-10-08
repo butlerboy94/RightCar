@@ -1,0 +1,4 @@
+# Shell scripts run inside Linux containers (backend/bin/), where a
+# Windows line ending breaks the shebang and every command. Keep them LF
+# no matter which OS checks the repo out.
+*.sh text eol=lf

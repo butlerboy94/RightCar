@@ -28,6 +28,7 @@ dependencies = [
     "django-storages>=1.14",
     "sentry-sdk>=2.0",
     "gunicorn>=22.0",
+    "whitenoise>=6.7",     # Serves the admin's static files in production (config/settings/prod.py)
     "requests>=2.32",      # NHTSA vPIC VIN decode (apps.vehicles), real from day one
     "cryptography>=42",    # Fernet field and document encryption (apps.core.encryption)
     "anthropic>=1.9,<2",   # The AI assistant's real client (apps/assistant/anthropic_client.py)

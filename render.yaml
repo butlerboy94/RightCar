@@ -1,0 +1,163 @@
+# Render Blueprint for the portfolio deploy (build step 10, CLAUDE.md D20).
+# Render reads this file from the repo and creates every service below.
+# Setup steps, and the values Render asks for, are in
+# docs/runbooks/deploy.md.
+#
+# What runs where:
+# - rightcar         Next.js, the only address people use (free web
+#                    service). It proxies /api and /documents to the
+#                    backend (D15).
+# - rightcar-api     Django and the admin (free web service). Runs
+#                    migrations and loads the Maryland rules on every
+#                    start (backend/bin/start-web.sh).
+# - rightcar-worker  Celery worker plus beat in one process (the one paid
+#                    service, background workers have no free plan).
+# - rightcar-redis   Celery's broker (free Key Value).
+# - rightcar-db      Postgres (free, expires 30 days after creation).
+#
+# Free web services sleep after 15 minutes without traffic, so the first
+# visit after a quiet spell takes about a minute. They also can't receive
+# private network traffic, which is why the frontend reaches the backend
+# at its public onrender.com address (BACKEND_INTERNAL_URL).
+
+envVarGroups:
+  # Shared by the backend and the worker. Both must see the same keys:
+  # the worker encrypts documents and the backend decrypts them. Values
+  # you type in yourself (sync: false) can't live in a group, Render
+  # ignores them there, so they're listed on each service below.
+  - name: rightcar-backend
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      # Generated once, when the Blueprint is first applied. Never
+      # regenerate FIELD_ENCRYPTION_KEY: every stored document and
+      # encrypted name becomes unreadable (CLAUDE.md section 14).
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: FIELD_ENCRYPTION_KEY
+        generateValue: true
+      - key: MOCK_WEBHOOK_SECRET
+        generateValue: true
+      # Mocks on purpose, so the demo banner shows and no real money or
+      # ID moves (D20). The assistant is the free mock too.
+      - key: IDENTITY_ADAPTER
+        value: mock
+      - key: TITLE_ADAPTER
+        value: mock
+      - key: ESCROW_ADAPTER
+        value: mock
+      - key: AI_ADAPTER
+        value: mock
+
+databases:
+  - name: rightcar-db
+    plan: free
+    # Closest region to Maryland.
+    region: virginia
+    postgresMajorVersion: "16"
+
+services:
+  - type: keyvalue
+    name: rightcar-redis
+    plan: free
+    region: virginia
+    # Empty: no connections from the internet, only from these services.
+    ipAllowList: []
+    # A Celery broker must never drop queued tasks to free memory.
+    maxmemoryPolicy: noeviction
+
+  - type: web
+    name: rightcar-api
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /healthz/
+    envVars:
+      - fromGroup: rightcar-backend
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rightcar-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: rightcar-redis
+          type: keyvalue
+          property: connectionString
+      # Typed in when the Blueprint is first applied (sync: false), see
+      # docs/runbooks/deploy.md. The frontend's https:// address, then
+      # Cloudflare R2's bucket, endpoint, and API token.
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: STORAGE_BUCKET
+        sync: false
+      - key: STORAGE_ENDPOINT
+        sync: false
+      - key: STORAGE_ACCESS_KEY
+        sync: false
+      - key: STORAGE_SECRET_KEY
+        sync: false
+      # Optional. Empty turns Sentry off.
+      - key: SENTRY_DSN
+        sync: false
+      # The frontend's hostname, no https:// (passkeys are bound to it,
+      # and Django accepts requests the frontend forwards under it).
+      - key: WEBAUTHN_RP_ID
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false
+
+  - type: worker
+    name: rightcar-worker
+    runtime: docker
+    # The smallest paid plan (formerly "Starter"). Check the price on
+    # render.com/pricing before applying.
+    plan: starter
+    region: virginia
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    dockerCommand: sh bin/start-worker.sh
+    envVars:
+      - fromGroup: rightcar-backend
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rightcar-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: rightcar-redis
+          type: keyvalue
+          property: connectionString
+      # Typed in when the Blueprint is first applied (sync: false), see
+      # docs/runbooks/deploy.md. The frontend's https:// address, then
+      # Cloudflare R2's bucket, endpoint, and API token.
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: STORAGE_BUCKET
+        sync: false
+      - key: STORAGE_ENDPOINT
+        sync: false
+      - key: STORAGE_ACCESS_KEY
+        sync: false
+      - key: STORAGE_SECRET_KEY
+        sync: false
+      # Optional. Empty turns Sentry off.
+      - key: SENTRY_DSN
+        sync: false
+
+  - type: web
+    name: rightcar
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerContext: ./frontend
+    dockerfilePath: ./frontend/Dockerfile
+    healthCheckPath: /
+    envVars:
+      # The backend's public address, for example
+      # https://rightcar-api.onrender.com. Set after the first deploy.
+      # Used at build time (the proxy is baked into the build), so change
+      # it with a redeploy, not just a restart.
+      - key: BACKEND_INTERNAL_URL
+        sync: false

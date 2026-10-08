@@ -21,6 +21,21 @@ Dated, running record of changes and errors encountered while building RightCar.
   - Frontend: the window is explained on the terms, fund, and release screens. Release counts down. New `/deals/[id]/return` screen. The problem report picks a reason after the handoff. The waiting messages cover the window and the return.
 - Tests changed by the new rules: an ops test that disputed after the buyer approved release now expects the dispute to be refused (the money is already on its way). A ledger and escrow fixture that set state directly now also sets the handoff confirmations.
 - Step 10 decisions (owner): Render, Cloudflare R2 for documents, the mock assistant in the public demo, and Render's free subdomain. Recorded as D20 in CLAUDE.md.
+- **Step 10 code** (D20, `render.yaml`, `docs/runbooks/deploy.md`):
+  - The frontend Dockerfile has three stages: dev (Compose, `target: dev`), build, and production (`pnpm start`).
+  - The backend runs `collectstatic` at build, and WhiteNoise serves the admin in production.
+  - New `backend/bin/start-web.sh` (migrate, load the rules, gunicorn on `$PORT`) and `start-worker.sh` (Celery worker with beat inside, one paid service instead of two).
+  - `prod.py`: trusts Render's `X-Forwarded-Proto` (without it `SECURE_SSL_REDIRECT` loops), exempts `/healthz/` from the HTTPS redirect, adds `RENDER_EXTERNAL_HOSTNAME` to `ALLOWED_HOSTS`, sets R2's `region_name="auto"`, and fails at startup if the secret key, `FRONTEND_ORIGIN`, or R2 settings are missing (skipped with `BUILDING_IMAGE=1`).
+  - The mock webhook secrets were plain strings in the code, fine locally but forgeable on a public deploy. They now derive from `MOCK_WEBHOOK_SECRET`.
+- Render facts that shaped it, from Render's docs on 2026-10-08:
+  - Free web services can't receive private network traffic, so Next.js proxies to the API's public address.
+  - Free services can't run a pre-deploy command.
+  - Background workers have no free plan.
+  - Free Postgres expires after 30 days.
+  - Free Key Value keeps nothing on restart.
+  - Env vars reach Docker builds as `ARG`s, which matters because Next.js bakes its rewrites in at build time.
+  - `sync: false` is ignored inside an env group, so typed-in values sit on each service.
+- Gotcha: Python on Windows writes CRLF in text mode. A shell script edited that way breaks inside a Linux container (`/bin/sh^M`). Added `.gitattributes` (`*.sh text eol=lf`), and converted the scripts back with `sed -i 's/\r$//'` before building images locally.
 - Tests: 34 new backend (413 total), 4 new frontend (63 total). ruff, mypy, `makemigrations --check`, ESLint, and typecheck are clean. Ran `make types`. The dev database is migrated.
 
 ## 2026-10-02 (build step 9: ops tools)
