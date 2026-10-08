@@ -185,7 +185,7 @@ Tracking the build order from [section 16 of `CLAUDE.md`](./CLAUDE.md#16-build-o
 - [x] Admin views for flagged / stuck / disputed deals
 - [x] Safe admin actions (always through `transition()`)
 - [x] Runbooks in `docs/runbooks/`
-- [ ] **Done when:** every "something went wrong" scenario has an admin path and a runbook
+- [x] **Done when:** every "something went wrong" scenario has an admin path and a runbook (owner's ops test passed twice on 2026-10-08, and the two open decisions are made and built, D18 and D19, see `docs/BUILD_LOG.md`)
 
 ### 10. Portfolio deploy
 - [ ] Deployed to Render with mocks on (documents on Cloudflare R2, mock assistant, free subdomain)

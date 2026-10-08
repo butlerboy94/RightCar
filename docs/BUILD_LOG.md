@@ -6,6 +6,7 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ## 2026-10-08
 
+- Build step 9, second run of the owner's real ops test: passed. The owner checked step 9 off the same day (their call, an exception to the separate-days rule). The two decisions its "Done when" waited on are made and built: D18 (the inspection window) and D19 (identity retries). New runbooks cover both.
 - Build step 9, first run of the owner's real test: the ops screens passed (ops queue, dispute, refund, cancel, reconciliation). Not checked off. Per the owner's rule it needs a second run on another day.
 - Full suite before the test: backend 379 passed, ruff, mypy, and `makemigrations --check` clean. Frontend 59 passed, lint and typecheck clean.
 - Decision (owner): a rejected identity check gets retries, then cancels. Fixable failures allow up to 3 tries. A hard decline, or using up the tries, cancels the deal. The other party is never told why. Not built yet.
