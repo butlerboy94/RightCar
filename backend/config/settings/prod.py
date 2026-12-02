@@ -91,6 +91,13 @@ if not env.bool("BUILDING_IMAGE", default=False):  # noqa: F405
         raise ImproperlyConfigured("FIELD_ENCRYPTION_KEY must be set in production.")
     if SECRET_KEY == "insecure-dev-key-change-me":  # noqa: F405
         raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set in production.")
+    # The webhook endpoints are public, and base.py's fallback for this
+    # secret is written in the (public) repo. Anyone who knows it could
+    # sign a fake "funds held" or "identity approved" webhook, so a
+    # deployed environment must always have its own (render.yaml
+    # generates one).
+    if MOCK_WEBHOOK_SECRET == "mock-webhook-secret-for-local-dev":  # noqa: F405
+        raise ImproperlyConfigured("MOCK_WEBHOOK_SECRET must be set in production.")
     if not FRONTEND_ORIGIN.startswith("https://"):  # noqa: F405
         raise ImproperlyConfigured("FRONTEND_ORIGIN must be the app's https:// address in production.")
     if not (STORAGE_BUCKET and STORAGE_ENDPOINT and STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY):  # noqa: F405

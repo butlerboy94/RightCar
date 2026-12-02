@@ -4,6 +4,11 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 ---
 
+## 2026-12-02
+
+- Audit before making the GitHub repo public. Every file ever committed was checked: no real secrets, keys, or `.env` in history (the one `.env` is local and gitignored). The only committed `celerybeat-schedule` was removed earlier and holds no secrets.
+- Fix: `prod.py` now refuses to start if `MOCK_WEBHOOK_SECRET` is still the default written in `base.py`. With the repo public, that default is public too, and the webhook endpoints are public, so a deploy that forgot to set it would accept forged "funds held" webhooks. Render already generates the value (`render.yaml`), so the demo is unaffected.
+
 ## 2026-10-08
 
 - Build step 9, second run of the owner's real ops test: passed. The owner checked step 9 off the same day (their call, an exception to the separate-days rule). The two decisions its "Done when" waited on are made and built: D18 (the inspection window) and D19 (identity retries). New runbooks cover both.
@@ -43,7 +48,7 @@ Dated, running record of changes and errors encountered while building RightCar.
 
 - CI: GitHub flagged our actions as targeting the retiring Node.js 20 runtime. Bumped `actions/checkout` v4 to v7, `actions/setup-python` v5 to v7, and `actions/setup-node` v4 to v7, all on Node.js 24. Read each major version's release notes first. None of their breaking changes touch this workflow: setup-node's automatic caching is npm only (we use pnpm), and we never used setup-python's removed `pip-install` input. `ubuntu-latest` moves to Ubuntu 26 on its own from 2026-10-19.
 
-- Bug (owner, running `createsuperuser`): an email that already existed, typed with a capital letter (`Kalebbutler@...`), crashed with an IntegrityError instead of "already taken". Emails are stored lowercase, but Django's lookup by email (`get_by_natural_key`, used by createsuperuser's check and by the admin login) compared them exactly. `UserManager.get_by_natural_key` now lowercases, so the admin login also accepts any capitalization. 2 tests added.
+- Bug (owner, running `createsuperuser`): an email that already existed, typed with a capital letter, crashed with an IntegrityError instead of "already taken". Emails are stored lowercase, but Django's lookup by email (`get_by_natural_key`, used by createsuperuser's check and by the admin login) compared them exactly. `UserManager.get_by_natural_key` now lowercases, so the admin login also accepts any capitalization. 2 tests added.
 
 - **Ops queue** (`/admin/ops/opsdeal/`, `apps/ops/`): a second admin page over the same deals (a proxy model, no new table). It has a "needs attention" filter: money doesn't reconcile, disputed, waiting on escrow over an hour, a failed outbox message, vehicle check failed, or no progress in 3+ days. Each deal lists its reasons in plain words. The deal page shows the reasons, the runbooks, and read-only sections for reconciliation issues, escrow requests, outbox messages, and the event log. `apps/ops/attention.py` decides all of it, so the filters and the reasons always agree.
 - **Ops actions** (`apps/ops/actions.py`): add a note, open a dispute, refund the buyer, cancel, mark expired. Each goes through a confirmation page that requires a note, saved on the deal's event log with the ops person as the actor and in Django's admin history. State changes go through the existing services and `transition()`. Refund only asks escrow (`request_refund`), and the deal moves to refunded when the webhook confirms. It's refused after documents are signed unless the deal is disputed first, and refused twice or after a release request. Money actions take one deal at a time. Moved cancel and expire off the plain deal admin, since they had no note there. `cancel_deal` and `expire_deal` now take an optional reason.
